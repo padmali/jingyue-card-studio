@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>静阅 · 卡片工坊</title>
+  <link rel="stylesheet" href="css/app.css" />
+  <!-- 联网时非阻塞增强字体，离线秒开不卡顿 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Ma+Shan+Zheng&family=Noto+Sans+SC:wght@300;400;500;700&family=Noto+Serif+SC:wght@300;400;500;600;700&family=ZCOOL+XiaoWei&display=swap"
+    rel="stylesheet"
+    media="print"
+    onload="this.media='all'"
+  />
+  <link
+    rel="stylesheet"
+    href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css"
+    media="print"
+    onload="this.media='all'"
+  />
+</head>
+<body class="app-shell">
+
+  <!-- 顶部极简导航栏 -->
+  <header class="studio-header">
+    <div class="brand-group">
+      <div class="brand-mark" aria-hidden="true">
+        <span class="brand-dot"></span>
+      </div>
+      <div class="brand-text">
+        <span id="headerDeckName" class="brand-title">示例 · 静阅语录</span>
+        <span id="headerCount" class="header-count tabular-nums">4 张</span>
+      </div>
+    </div>
+
+    <div class="header-center-nav">
+      <button id="btnOpenLibrary" type="button" class="btn btn-subtle drawer-trigger" title="打开我的合集弹窗">
+        <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+        </svg>
+        <span>我的合集</span>
+      </button>
+
+      <button id="btnOpenDrawer" type="button" class="btn btn-subtle drawer-trigger">
+        <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="4" rx="1"></rect>
+          <rect x="3" y="10" width="18" height="4" rx="1"></rect>
+          <rect x="3" y="16" width="18" height="4" rx="1"></rect>
+        </svg>
+        <span>卡片列表</span>
+        <span id="drawerBtnBadge" class="badge-muted tabular-nums">1/4</span>
+      </button>
+    </div>
+
+    <div class="header-actions">
+      <button id="btnOpenCopyModal" type="button" class="btn btn-outline hide-sm" title="复制整套卡片正文内容">
+        <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+          <polyline points="14 2 14 8 20 8"></polyline>
+          <line x1="16" y1="13" x2="8" y2="13"></line>
+          <line x1="16" y1="17" x2="8" y2="17"></line>
+        </svg>
+        <span>复制配文</span>
+      </button>
+
+      <button id="btnExportZip" type="button" class="btn btn-outline hide-md" title="将整套卡片打包为一个 ZIP 文件下载">
+        <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+          <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+          <line x1="12" y1="22.08" x2="12" y2="12"></line>
+        </svg>
+        <span>打包 ZIP</span>
+      </button>
+
+      <button id="btnExportOne" type="button" class="btn btn-primary">
+        <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="7 10 12 15 17 10"></polyline>
+          <line x1="12" y1="15" x2="12" y2="3"></line>
+        </svg>
+        <span>导出 PNG</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 三栏工作台：左写字 · 中画布 · 右速调 -->
+  <div class="workspace-body">
+
+    <!-- 左栏：专心内容编辑 -->
+    <aside class="studio-sidebar" aria-label="内容编辑">
+      <div class="sidebar-scroll studio-scroll">
+        <div class="content-stack">
+          <!-- 卡片类型切换 + 快捷操作 -->
+          <div class="panel-row-head">
+            <div class="segmented-bar cols-2 is-mini" id="cardTypeSelector" role="group" aria-label="卡片版式类型">
+              <button type="button" data-ctype="body" class="ctype-opt seg-btn">正文卡</button>
+              <button type="button" data-ctype="cover" class="ctype-opt seg-btn">封面卡</button>
+            </div>
+            <div class="icon-btn-group">
+              <button id="btnOpenImport" type="button" class="btn-chip" title="批量拆卡或导入表格">批量拆卡</button>
+              <button id="btnNewCard" type="button" class="icon-btn" title="新增空白卡片" aria-label="新增空白卡片">
+                <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+              </button>
+              <button id="btnDuplicateCard" type="button" class="icon-btn" title="复制当前卡片" aria-label="复制当前卡片">
+                <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+              </button>
+              <button id="btnDeleteCard" type="button" class="icon-btn is-danger" title="删除当前卡片" aria-label="删除当前卡片">
+                <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- 眉题 / 封面主标题 -->
+          <div class="field-block-tight">
+            <div class="switch-row">
+              <label for="cardTagInput" id="cardTagLabel" class="field-label">顶部眉题 / 标签</label>
+              <button type="button" id="toggleTag" class="studio-switch" data-on="true" role="switch" aria-checked="true" aria-label="显示顶部眉题"><span class="thumb"></span></button>
+            </div>
+            <input id="cardTagInput" type="text" maxlength="36" placeholder="例如：调心、读书札记" class="studio-input" />
+          </div>
+
+          <!-- 正文所见即所得微编辑器 -->
+          <div class="field-block">
+            <div class="field-head">
+              <label for="cardRichEditor" id="cardEditorLabel" class="field-label">正文内容</label>
+              <span id="textStats" class="field-meta tabular-nums">0 字 · 0 段</span>
+            </div>
+
+            <div class="rich-editor-box">
+              <div class="rich-toolbar" role="toolbar" aria-label="正文文字样式">
+                <button id="btnFmtUnderline" type="button" class="fmt-btn" title="下划线 (Ctrl+U)" aria-pressed="false">
+                  <span class="fmt-glyph fmt-u">U</span>
+                  <span>下划线</span>
+                </button>
+                <button id="btnFmtBold" type="button" class="fmt-btn" title="加粗 (Ctrl+B)" aria-pressed="false">
+                  <span class="fmt-glyph fmt-b">B</span>
+                  <span>加粗</span>
+                </button>
+                <button id="btnFmtClear" type="button" class="fmt-btn fmt-clear" title="清除选中文字的格式">
+                  <span>清除</span>
+                </button>
+              </div>
+              <div
+                id="cardRichEditor"
+                class="rich-editor studio-scroll"
+                contenteditable="true"
+                role="textbox"
+                aria-multiline="true"
+                aria-label="卡片正文内容"
+                data-placeholder="在此输入文字，回车分段。选中字句可加下划线或加粗…"
+              ></div>
+            </div>
+            <p class="field-hint">选中字句点击上方按钮，或按 Ctrl+U / Ctrl+B；本地自动保存。</p>
+          </div>
+
+          <!-- 溢出提醒 -->
+          <div id="overflowAlert" class="overflow-banner is-hidden" role="alert">
+            <span class="overflow-text">当前文字超出卡片安全区域</span>
+            <button id="btnAutoFitInline" type="button" class="btn-amber">自动缩小适配</button>
+          </div>
+
+          <hr class="section-divider" />
+
+          <!-- 页码 & 统一脚注 -->
+          <div class="section-group-compact">
+            <div class="switch-row">
+              <span class="field-label-plain">右上角页码序号</span>
+              <button type="button" id="toggleIndex" class="studio-switch" data-on="true" role="switch" aria-checked="true" aria-label="显示页码序号"><span class="thumb"></span></button>
+            </div>
+
+            <div class="field-block-micro">
+              <div class="switch-row">
+                <span class="field-label-plain">底部脚注（整套统一）</span>
+                <button type="button" id="toggleFooter" class="studio-switch" data-on="true" role="switch" aria-checked="true" aria-label="显示底部脚注"><span class="thumb"></span></button>
+              </div>
+              <input id="globalFooterInput" type="text" maxlength="48" placeholder="例如：— 静阅摘录" class="studio-input" />
+              <div class="segmented-bar cols-3 is-compact" id="footerAlignSelector" role="group" aria-label="脚注对齐方式">
+                <button type="button" data-falign="left" class="falign-opt seg-btn">左对齐</button>
+                <button type="button" data-falign="center" class="falign-opt seg-btn">居中</button>
+                <button type="button" data-falign="right" class="falign-opt seg-btn">右对齐</button>
+              </div>
+              <details class="studio-details-compact" id="footerOverrideDetails">
+                <summary class="studio-summary">
+                  <span>此卡单独修改脚注</span>
+                  <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                </summary>
+                <div class="details-body">
+                  <div class="switch-row">
+                    <span class="field-sub-strong">启用单卡覆盖</span>
+                    <button type="button" id="toggleFooterOverride" class="studio-switch" data-on="false" role="switch" aria-checked="false" aria-label="启用当前卡独立脚注"><span class="thumb"></span></button>
+                  </div>
+                  <input id="cardFooterOverrideInput" type="text" maxlength="48" placeholder="仅在当前卡显示的脚注" class="studio-input" disabled />
+                </div>
+              </details>
+            </div>
+          </div>
+
+          <hr class="section-divider" />
+
+          <div class="section-group-tight">
+            <div class="mobile-quick-row">
+              <button id="btnCopyModalMobile" type="button" class="btn btn-soft">复制配文</button>
+              <button id="btnExportZipMobile" type="button" class="btn btn-soft">打包 ZIP</button>
+            </div>
+            <div class="backup-row">
+              <button id="btnCopyImg" type="button" class="btn btn-outline btn-xs">复制高清图片</button>
+              <button id="btnExportMd" type="button" class="btn btn-outline btn-xs">导出 Markdown</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 中栏：大幅留白预览舞台 -->
+    <main class="studio-stage">
+      <div id="stageWrap" class="stage-wrap">
+        <canvas id="previewCanvas" class="preview-canvas card-canvas-shadow"></canvas>
+      </div>
+
+      <!-- 底部悬浮胶囊工具栏 -->
+      <div class="floating-pill" role="toolbar" aria-label="卡片预览快捷控制">
+        <div class="pill-group">
+          <button id="btnPrevCard" type="button" class="pill-icon-btn" title="上一张 (←)" aria-label="上一张">
+            <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+          </button>
+          <span id="stagePageNum" class="pill-page tabular-nums">1 / 4</span>
+          <button id="btnNextCard" type="button" class="pill-icon-btn" title="下一张 (→)" aria-label="下一张">
+            <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+          </button>
+        </div>
+
+        <span class="pill-sep" aria-hidden="true"></span>
+
+        <div id="pillThemeDots" class="pill-dots"></div>
+
+        <span class="pill-sep hide-sm" aria-hidden="true"></span>
+
+        <div id="pillRatios" class="pill-ratios hide-sm">
+          <button type="button" data-ratio="3:4" class="pill-ratio" title="小红书 3:4">3:4</button>
+          <button type="button" data-ratio="1:1" class="pill-ratio" title="朋友圈 1:1">1:1</button>
+          <button type="button" data-ratio="9:16" class="pill-ratio" title="竖屏 9:16">9:16</button>
+          <button type="button" data-ratio="4:3" class="pill-ratio" title="横图 4:3">4:3</button>
+          <button type="button" data-ratio="custom" id="pillRatioCustomBtn" class="pill-ratio is-hidden">原图</button>
+        </div>
+
+        <span class="pill-sep" aria-hidden="true"></span>
+
+        <button id="btnPillSmartFit" type="button" class="pill-icon-btn" title="智能适配最佳字号" aria-label="智能适配最佳字号">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"></path>
+          </svg>
+        </button>
+      </div>
+    </main>
+
+    <!-- 右栏：一屏紧凑视觉速调（不用切 Tab、不滚动） -->
+    <aside class="studio-inspector" aria-label="排版与视觉速调">
+      <div class="inspector-scroll studio-scroll">
+
+        <!-- 风格模板（紧凑一行） -->
+        <div class="insp-section">
+          <div class="insp-head">
+            <span class="insp-label">模板</span>
+            <span id="sidebarPresetCount" class="insp-meta tabular-nums">已存 0</span>
+          </div>
+          <div class="insp-inline-row">
+            <select id="presetSelect" class="studio-select flex-1" aria-label="选择已保存的风格模板">
+              <option value="">选择已保存模板…</option>
+            </select>
+            <button id="btnToggleSavePreset" type="button" class="btn btn-outline btn-xs" title="保存当前全部排版与视觉设置">存模板</button>
+            <button id="btnDeleteSelectedPreset" type="button" class="icon-btn is-danger is-hidden" title="删除当前选中模板" aria-label="删除模板">
+              <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path></svg>
+            </button>
+          </div>
+          <div id="savePresetForm" class="preset-save-row is-hidden">
+            <input id="presetNameInput" type="text" maxlength="18" placeholder="模板名，如：小红书竖版" class="studio-input preset-input" />
+            <button id="btnConfirmSavePreset" type="button" class="btn btn-primary btn-xs">保存</button>
+          </div>
+        </div>
+
+        <hr class="insp-divider" />
+
+        <!-- 视觉方案色板（1 行 7 圆点 + 折叠微调色） -->
+        <div class="insp-section">
+          <div class="insp-head">
+            <span class="insp-label">主题</span>
+            <button id="btnToggleColors" type="button" class="insp-link-btn" title="自定义背景/正文/细线颜色">微调色</button>
+          </div>
+          <div id="themeGrid" class="theme-dot-row"></div>
+          <div id="customColorBox" class="custom-color-strip is-hidden">
+            <label class="color-chip"><span>底</span><input id="colorBg" type="color" class="swatch-input-sm" /></label>
+            <label class="color-chip"><span>字</span><input id="colorText" type="color" class="swatch-input-sm" /></label>
+            <label class="color-chip"><span>线</span><input id="colorAccent" type="color" class="swatch-input-sm" /></label>
+            <button id="btnResetThemeColors" type="button" class="insp-link-btn">重置</button>
+          </div>
+        </div>
+
+        <hr class="insp-divider" />
+
+        <!-- 字体 + 字重 -->
+        <div class="insp-section">
+          <div class="insp-head">
+            <span class="insp-label">字体</span>
+            <div class="insp-head-actions">
+              <button id="btnImportFont" type="button" class="insp-link-btn" title="导入本地 .ttf/.otf/.woff/.woff2 字体">导入字体</button>
+              <button id="btnRemoveCustomFont" type="button" class="insp-link-btn is-danger-link is-hidden">移除</button>
+              <input id="customFontInput" type="file" accept=".ttf,.otf,.woff,.woff2" class="sr-file" />
+            </div>
+          </div>
+          <select id="fontSelect" class="studio-select" aria-label="字体风格"></select>
+          <div class="segmented-bar cols-4 is-compact" id="weightSelector" role="group" aria-label="字重">
+            <button type="button" data-weight="300" class="weight-opt seg-btn">细</button>
+            <button type="button" data-weight="400" class="weight-opt seg-btn">常规</button>
+            <button type="button" data-weight="500" class="weight-opt seg-btn">中黑</button>
+            <button type="button" data-weight="700" class="weight-opt seg-btn">加粗</button>
+          </div>
+        </div>
+
+        <hr class="insp-divider" />
+
+        <!-- 双列滑杆（竖向省一半空间） -->
+        <div class="insp-section">
+          <div class="knob-grid">
+            <div class="knob-cell">
+              <div class="knob-head">
+                <span class="knob-label">字号</span>
+                <div class="knob-val-wrap">
+                  <button id="btnSmartFit" type="button" class="insp-mini-chip" title="自动匹配最佳字号">适配</button>
+                  <span id="valFontSize" class="knob-val tabular-nums">40</span>
+                </div>
+              </div>
+              <input id="sliderFontSize" type="range" min="24" max="72" step="1" value="40" class="studio-slider" />
+            </div>
+
+            <div class="knob-cell">
+              <div class="knob-head">
+                <span class="knob-label">行距</span>
+                <span id="valLineHeight" class="knob-val tabular-nums">1.98</span>
+              </div>
+              <input id="sliderLineHeight" type="range" min="1.4" max="2.6" step="0.05" value="1.98" class="studio-slider" />
+            </div>
+
+            <div class="knob-cell">
+              <div class="knob-head">
+                <span class="knob-label">字距</span>
+                <span id="valLetterSpacing" class="knob-val tabular-nums">1.5</span>
+              </div>
+              <input id="sliderLetterSpacing" type="range" min="0" max="12" step="0.5" value="1.5" class="studio-slider" />
+            </div>
+
+            <div class="knob-cell">
+              <div class="knob-head">
+                <span class="knob-label">段距</span>
+                <span id="valParaSpacing" class="knob-val tabular-nums">36</span>
+              </div>
+              <input id="sliderParaSpacing" type="range" min="0" max="90" step="2" value="36" class="studio-slider" />
+            </div>
+
+            <div class="knob-cell">
+              <div class="knob-head">
+                <span class="knob-label">边距</span>
+                <span id="valPadding" class="knob-val tabular-nums">118</span>
+              </div>
+              <input id="sliderPadding" type="range" min="64" max="200" step="4" value="118" class="studio-slider" />
+            </div>
+
+            <div class="knob-cell">
+              <div class="knob-head">
+                <label class="knob-toggle-label">
+                  <button type="button" id="toggleTexture" class="mini-dot-switch" data-on="true" role="switch" aria-checked="true" title="开关纸张微肌理"></button>
+                  <span class="knob-label">肌理</span>
+                </label>
+                <span id="valTextureStrength" class="knob-val tabular-nums">36%</span>
+              </div>
+              <input id="sliderTextureStrength" type="range" min="0" max="100" step="2" value="36" class="studio-slider" />
+            </div>
+          </div>
+        </div>
+
+        <hr class="insp-divider" />
+
+        <!-- 对齐 + 重心 + 缩进（紧凑双行图标） -->
+        <div class="insp-section">
+          <div class="insp-row-split">
+            <div class="segmented-bar cols-3 is-compact flex-1" id="alignSelector" role="group" aria-label="对齐方式">
+              <button type="button" data-align="justify" class="align-opt seg-btn" title="两端对齐">两端</button>
+              <button type="button" data-align="left" class="align-opt seg-btn" title="左对齐">左</button>
+              <button type="button" data-align="center" class="align-opt seg-btn" title="居中对齐">中</button>
+            </div>
+            <button type="button" id="toggleIndent" class="indent-chip" data-on="false" role="switch" aria-checked="false" title="首行缩进两字符">缩进</button>
+          </div>
+          <div class="segmented-bar cols-3 is-compact" id="valignSelector" role="group" aria-label="垂直重心">
+            <button type="button" data-valign="golden" class="valign-opt seg-btn">微偏上</button>
+            <button type="button" data-valign="center" class="valign-opt seg-btn">居中</button>
+            <button type="button" data-valign="top" class="valign-opt seg-btn">顶对齐</button>
+          </div>
+        </div>
+
+        <hr class="insp-divider" />
+
+        <!-- 版式装饰（1 行 5 芯片，节省 80% 空间） -->
+        <div class="insp-section">
+          <span class="insp-label">装饰</span>
+          <div class="decor-chip-row" id="decorSelector" role="group" aria-label="极简版式装饰">
+            <button type="button" data-decor="none" class="decor-opt" title="纯粹无痕">无</button>
+            <button type="button" data-decor="hairline" class="decor-opt" title="细线页眉">细线</button>
+            <button type="button" data-decor="frame" class="decor-opt" title="画册衬框">衬框</button>
+            <button type="button" data-decor="sidebar" class="decor-opt" title="侧边引线">侧线</button>
+            <button type="button" data-decor="watermark" class="decor-opt" title="巨型水印序号">水印</button>
+          </div>
+        </div>
+
+        <hr class="insp-divider" />
+
+        <!-- 自定义背景图（默认 1 行紧凑条） -->
+        <div class="insp-section">
+          <div class="insp-head">
+            <span class="insp-label">背景图</span>
+            <div class="segmented-bar cols-2 is-mini" id="bgScopeSelector" role="group" aria-label="背景图作用范围">
+              <button type="button" data-scope="global" class="bgscope-opt seg-btn">整套</button>
+              <button type="button" data-scope="card" class="bgscope-opt seg-btn">仅此卡</button>
+            </div>
+          </div>
+
+          <div id="bgDropzone" class="upload-bar" role="button" tabindex="0" aria-label="上传自定义背景图">
+            <input id="bgImageInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="sr-file" />
+            <div id="bgEmptyState" class="upload-bar-empty">
+              <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                <polyline points="21 15 16 10 5 21"></polyline>
+              </svg>
+              <span class="upload-bar-title">点击或拖拽上传图片</span>
+            </div>
+            <div id="bgPreviewState" class="upload-bar-preview is-hidden">
+              <img id="bgThumbImg" class="bg-thumb-sm" alt="当前背景图缩略预览" />
+              <span id="bgMetaSize" class="bg-meta-name tabular-nums">—</span>
+              <div class="bg-bar-actions">
+                <button id="btnReplaceBg" type="button" class="insp-mini-chip">更换</button>
+                <button id="btnRemoveBg" type="button" class="insp-mini-chip is-danger-chip">清除</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="bgControlsPanel" class="bg-controls-compact is-hidden">
+            <div class="insp-row-split">
+              <div class="segmented-bar cols-3 is-compact flex-1" id="bgFitSelector" role="group" aria-label="图片自适应方式">
+                <button type="button" data-fit="cover" class="bgfit-opt seg-btn">铺满</button>
+                <button type="button" data-fit="contain" class="bgfit-opt seg-btn">适应</button>
+                <button type="button" data-fit="fill" class="bgfit-opt seg-btn">拉伸</button>
+              </div>
+              <button id="btnMatchImageRatio" type="button" class="insp-mini-chip" title="按图片原比例调整画幅">原比例</button>
+            </div>
+
+            <div id="bgContainBackdropRow" class="switch-row is-hidden">
+              <span class="knob-label">留白模糊垫底</span>
+              <button type="button" id="toggleBgContainBlur" class="studio-switch" data-on="true" role="switch" aria-checked="true" aria-label="完整适应留白使用模糊底图"><span class="thumb"></span></button>
+            </div>
+
+            <div class="knob-grid">
+              <div id="bgScaleWrap" class="knob-cell">
+                <div class="knob-head">
+                  <span class="knob-label">缩放</span>
+                  <span id="valBgScale" class="knob-val tabular-nums">100%</span>
+                </div>
+                <input id="sliderBgScale" type="range" min="100" max="240" step="2" value="100" class="studio-slider" />
+              </div>
+
+              <div class="knob-cell">
+                <div class="knob-head">
+                  <span class="knob-label">柔焦</span>
+                  <span id="valBgBlur" class="knob-val tabular-nums">0px</span>
+                </div>
+                <input id="sliderBgBlur" type="range" min="0" max="24" step="1" value="0" class="studio-slider" />
+              </div>
+            </div>
+
+            <div id="bgPosWrap" class="knob-grid">
+              <div class="knob-cell">
+                <div class="knob-head">
+                  <span class="knob-label">水平</span>
+                  <span id="valBgPosX" class="knob-val tabular-nums">50%</span>
+                </div>
+                <input id="sliderBgPosX" type="range" min="0" max="100" step="1" value="50" class="studio-slider" />
+              </div>
+              <div class="knob-cell">
+                <div class="knob-head">
+                  <span class="knob-label">垂直</span>
+                  <span id="valBgPosY" class="knob-val tabular-nums">50%</span>
+                </div>
+                <input id="sliderBgPosY" type="range" min="0" max="100" step="1" value="50" class="studio-slider" />
+              </div>
+            </div>
+
+            <div class="knob-cell">
+              <div class="knob-head">
+                <span class="knob-label">遮罩浓度</span>
+                <div class="overlay-color-wrap">
+                  <button type="button" class="overlay-preset" data-ocolor="#000000" title="暗遮罩" style="background:#17181C;"></button>
+                  <button type="button" class="overlay-preset" data-ocolor="#FFFFFF" title="亮遮罩" style="background:#FFFFFF;"></button>
+                  <input id="colorBgOverlay" type="color" class="swatch-input-sm" value="#000000" aria-label="自定义遮罩颜色" />
+                  <span id="valBgOverlay" class="knob-val tabular-nums">0%</span>
+                </div>
+              </div>
+              <input id="sliderBgOverlay" type="range" min="0" max="85" step="1" value="0" class="studio-slider" />
+            </div>
+          </div>
+        </div>
+
+        <hr class="insp-divider" />
+
+        <!-- 画幅比例 & 导出清晰度（紧凑一行） -->
+        <div class="insp-section">
+          <div class="insp-head">
+            <span class="insp-label">画幅</span>
+            <span class="insp-meta">小红书 3:4 · 朋友圈 1:1</span>
+          </div>
+          <div class="ratio-chip-row" id="ratioSelector">
+            <button type="button" data-ratio="3:4" class="ratio-opt" title="小红书 3:4">3:4</button>
+            <button type="button" data-ratio="1:1" class="ratio-opt" title="朋友圈 1:1">1:1</button>
+            <button type="button" data-ratio="9:16" class="ratio-opt" title="竖屏 9:16">9:16</button>
+            <button type="button" data-ratio="4:3" class="ratio-opt" title="横图 4:3">4:3</button>
+            <button type="button" data-ratio="custom" id="ratioCustomBtn" class="ratio-opt is-hidden">原图</button>
+          </div>
+        </div>
+
+        <div class="insp-section">
+          <div class="insp-head">
+            <span class="insp-label">导出清晰度</span>
+          </div>
+          <div class="segmented-bar cols-3 is-compact" id="scaleSelector" role="group" aria-label="导出清晰度">
+            <button type="button" data-scale="1" class="scale-opt seg-btn">1× 标准</button>
+            <button type="button" data-scale="1.5" class="scale-opt seg-btn">1.5× 高清</button>
+            <button type="button" data-scale="2" class="scale-opt seg-btn">2× 印刷</button>
+          </div>
+        </div>
+
+      </div>
+    </aside>
+  </div>
+
+  <!-- 我的合集库（居中弹窗） -->
+  <div id="libraryOverlay" class="modal-overlay is-hidden" role="dialog" aria-modal="true" aria-labelledby="libraryModalTitle">
+    <div id="libraryBackdrop" class="confirm-backdrop"></div>
+    <div id="libraryPanel" class="modal-dialog modal-library">
+      <div class="modal-head">
+        <div class="drawer-title-group">
+          <h3 id="libraryModalTitle" class="modal-title">我的合集</h3>
+          <span id="libraryCount" class="header-count tabular-nums">1 套</span>
+        </div>
+        <div class="drawer-head-actions">
+          <button id="btnAddSampleDeck" type="button" class="btn btn-outline btn-xs" title="载入一套参考示例">示例</button>
+          <button id="btnNewBlankDeck" type="button" class="btn btn-primary btn-xs">+ 新建合集</button>
+          <button id="btnCloseLibrary" type="button" class="icon-btn" aria-label="关闭我的合集">
+            <svg class="icon-md-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="library-tools">
+        <div class="search-wrap">
+          <svg class="icon-xs search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          <input id="librarySearchInput" type="search" placeholder="搜索合集名或任意卡片文字…" class="studio-input search-input" />
+        </div>
+        <div id="libraryCatPills" class="cat-pills"></div>
+      </div>
+
+      <div id="libraryDeckList" class="library-modal-list studio-scroll"></div>
+
+      <div class="modal-foot">
+        <button id="btnExportBackup" type="button" class="btn btn-outline btn-xs">导出整库备份</button>
+        <button id="btnImportBackup" type="button" class="btn btn-outline btn-xs">导入备份 JSON</button>
+        <input id="backupFileInput" type="file" accept="application/json,.json" class="sr-file" />
+      </div>
+    </div>
+  </div>
+
+  <!-- 右侧：当前合集卡片列表抽屉 -->
+  <div id="drawerOverlay" class="drawer-overlay" aria-hidden="true">
+    <div id="drawerBackdrop" class="drawer-backdrop"></div>
+    <aside id="drawerPanel" class="drawer-panel" role="dialog" aria-modal="true" aria-label="套卡管理">
+      <div class="drawer-head">
+        <div class="drawer-title-group">
+          <h2 class="drawer-title">套卡管理</h2>
+          <span id="drawerCount" class="header-count tabular-nums">4 张</span>
+        </div>
+        <div class="drawer-head-actions">
+          <button id="drawerBatchImport" type="button" class="btn btn-outline btn-xs">批量拆卡</button>
+          <button id="drawerAddCard" type="button" class="btn btn-primary btn-xs">+ 新增</button>
+          <button id="btnCloseDrawer" type="button" class="icon-btn" aria-label="关闭卡片列表">
+            <svg class="icon-md-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
+        </div>
+      </div>
+      <div id="drawerCardList" class="drawer-list studio-scroll"></div>
+      <div class="drawer-foot">
+        <span>上下箭头调整套卡顺序</span>
+        <span>Esc 键可关闭</span>
+      </div>
+    </aside>
+  </div>
+
+  <!-- 批量拆卡与 CSV 导入弹窗 -->
+  <div id="importModalOverlay" class="modal-overlay is-hidden" role="dialog" aria-modal="true" aria-labelledby="importModalTitle">
+    <div class="confirm-backdrop" id="importModalBackdrop"></div>
+    <div class="modal-dialog modal-wide">
+      <div class="modal-head">
+        <div class="modal-head-left">
+          <h3 id="importModalTitle" class="modal-title">批量拆卡与导入</h3>
+          <div class="segmented-bar cols-2 is-mini" id="importModeTabs" role="tablist">
+            <button type="button" data-imode="text" class="imode-opt seg-btn is-active">长文拆卡</button>
+            <button type="button" data-imode="csv" class="imode-opt seg-btn">CSV 表格导入</button>
+          </div>
+        </div>
+        <button id="btnCloseImportModal" type="button" class="icon-btn" aria-label="关闭">
+          <svg class="icon-md-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+
+      <div class="modal-split-body">
+        <div class="modal-col-left">
+          <div id="importPaneText" class="import-pane">
+            <textarea id="importLongText" class="studio-textarea studio-scroll" placeholder="粘贴一整段读书笔记、讲记或金句…&#10;&#10;【示例眉题】&#10;空行分隔的每一段会自动拆成一张卡片。"></textarea>
+            <div class="import-options">
+              <div class="field-block-micro">
+                <span class="field-sub-strong">拆分方式</span>
+                <div class="segmented-bar cols-3 is-compact" id="splitRuleSelector">
+                  <button type="button" data-srule="blank" class="srule-opt seg-btn is-active">按空行</button>
+                  <button type="button" data-srule="divider" class="srule-opt seg-btn">按 ---</button>
+                  <button type="button" data-srule="length" class="srule-opt seg-btn">按字数</button>
+                </div>
+              </div>
+              <div id="splitLengthRow" class="field-block-micro is-hidden">
+                <div class="field-head">
+                  <span class="field-sub-strong">每张目标字数</span>
+                  <span id="valSplitLen" class="field-val tabular-nums">160 字</span>
+                </div>
+                <input id="sliderSplitLen" type="range" min="80" max="320" step="20" value="160" class="studio-slider" />
+              </div>
+              <div class="switch-row">
+                <span class="field-sub-strong">首行自动识别为眉题（支持【标题】）</span>
+                <button type="button" id="toggleAutoTag" class="studio-switch" data-on="true" role="switch" aria-checked="true"><span class="thumb"></span></button>
+              </div>
+              <div class="switch-row">
+                <span class="field-sub-strong">第一张自动设为封面卡</span>
+                <button type="button" id="toggleFirstCover" class="studio-switch" data-on="false" role="switch" aria-checked="false"><span class="thumb"></span></button>
+              </div>
+            </div>
+          </div>
+
+          <div id="importPaneCsv" class="import-pane is-hidden">
+            <div class="csv-guide-bar">
+              <span class="field-sub-strong">表头：类型, 眉题, 正文, 单卡脚注</span>
+              <button id="btnDownloadCsvTpl" type="button" class="btn-chip">下载标准 CSV 模板</button>
+            </div>
+            <div id="csvDropzone" class="upload-dropzone csv-dropzone" role="button" tabindex="0">
+              <input id="csvFileInput" type="file" accept=".csv,text/csv" class="sr-file" />
+              <div class="dropzone-empty">
+                <svg class="icon-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                  <polyline points="14 2 14 8 20 8"></polyline>
+                  <line x1="12" y1="18" x2="12" y2="12"></line>
+                  <polyline points="9 15 12 12 15 15"></polyline>
+                </svg>
+                <span id="csvFileStatus" class="dropzone-title">点击或拖拽上传 CSV 文件</span>
+                <span class="dropzone-sub">支持 Excel 另存为 UTF-8 CSV，右侧实时预检</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-col-right">
+          <div class="field-head">
+            <span class="field-label">拆卡预检预览</span>
+            <span id="importPreviewCount" class="field-meta tabular-nums">0 张</span>
+          </div>
+          <div id="importPreviewList" class="import-preview-list studio-scroll"></div>
+        </div>
+      </div>
+
+      <div class="modal-foot">
+        <button id="btnImportCancel" type="button" class="btn btn-outline">取消</button>
+        <div class="modal-foot-right">
+          <button id="btnImportAppend" type="button" class="btn btn-outline" disabled>追加到当前合集</button>
+          <button id="btnImportNewDeck" type="button" class="btn btn-primary" disabled>新建为独立合集</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 一键复制配文弹窗 -->
+  <div id="copyModalOverlay" class="modal-overlay is-hidden" role="dialog" aria-modal="true" aria-labelledby="copyModalTitle">
+    <div class="confirm-backdrop" id="copyModalBackdrop"></div>
+    <div class="modal-dialog modal-copy">
+      <div class="modal-head">
+        <h3 id="copyModalTitle" class="modal-title">卡片正文配文</h3>
+        <button id="btnCloseCopyModal" type="button" class="icon-btn" aria-label="关闭">
+          <svg class="icon-md-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <div class="modal-body-pad copy-modal-body">
+        <textarea id="socialCopyTextarea" class="studio-textarea copy-textarea studio-scroll" rows="12" aria-label="卡片全文配文"></textarea>
+      </div>
+      <div class="modal-foot">
+        <button id="btnRegenCopy" type="button" class="btn btn-outline">重新提取</button>
+        <button id="btnDoCopySocial" type="button" class="btn btn-primary">复制全文</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 轻量确认对话框 -->
+  <div id="confirmOverlay" class="confirm-overlay is-hidden" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="confirm-backdrop" id="confirmBackdrop"></div>
+    <div class="confirm-dialog">
+      <h3 id="confirmTitle" class="confirm-title">确认操作</h3>
+      <p id="confirmMessage" class="confirm-desc"></p>
+      <div class="confirm-actions">
+        <button id="btnConfirmCancel" type="button" class="btn btn-outline">取消</button>
+        <button id="btnConfirmOk" type="button" class="btn btn-danger-solid">确认</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 轻提示容器 -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <!-- 顺序加载普通脚本（file:// 协议零 CORS 报错） -->
+  <script defer src="js/constants.js"></script>
+  <script defer src="js/storage.js"></script>
+  <script defer src="js/richtext.js"></script>
+  <script defer src="js/zip.js"></script>
+  <script defer src="js/importer.js"></script>
+  <script defer src="js/renderer.js"></script>
+  <script defer src="js/app.js"></script>
+</body>
+</html>
