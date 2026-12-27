@@ -4,10 +4,16 @@
 
 适合把读书摘录、语录金句、随笔短章快速排成干净耐看的图文卡片，用于**小红书（`3:4`）、朋友圈（`1:1`）传播与日常内容沉淀**。
 
-> **当前版本：`v1.0.0`** ｜ 在线体验：`[部署后填入 Cloudflare Pages / GitHub Pages 链接]`
+> **当前版本：`v1.0.0`** ｜ **[在线体验（GitHub Pages）](https://padmali.github.io/jingyue-card-studio/)**
 
-<!-- 部署前可用本工具导出 2~3 张最满意的卡片拼成 preview.png 放在 docs/ 下，并取消下面注释 -->
-<!-- ![预览效果](docs/preview.png) -->
+<table>
+  <tr>
+    <td><img src="docs/preview-1-salt.jpg" alt="海盐蓝封面与水印示例" width="210" /></td>
+    <td><img src="docs/preview-2-aura.jpg" alt="弥散光细线与局部加粗示例" width="210" /></td>
+    <td><img src="docs/preview-3-taupe.jpg" alt="陶灰居中排版示例" width="210" /></td>
+    <td><img src="docs/preview-4-photo.jpg" alt="自定义背景图自适应示例" width="210" /></td>
+  </tr>
+</table>
 
 ---
 
