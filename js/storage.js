@@ -150,13 +150,13 @@
 
   function createSampleDeck() {
     return createDeck({
-      name: '示例 · 静阅语录',
+      name: '使用说明 · 静阅卡片工坊',
       category: '语录',
       hashtags: '',
       cards: JSON.parse(JSON.stringify(SAMPLE_DECK_CARDS)),
       config: {
         ...DEFAULT_CONFIG,
-        globalFooter: '— 静阅摘录',
+        globalFooter: '— 静阅 · 卡片工坊',
         bgImage: { ...DEFAULT_BG_IMAGE }
       }
     });

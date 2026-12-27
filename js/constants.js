@@ -11,41 +11,91 @@
 
   const SAMPLE_DECK_CARDS = [
     {
-      id: 'sample_cover',
+      id: 'guide_cover',
       type: 'cover',
-      tag: '静阅语录 · 几则短章',
-      text: '在快节奏里，给阅读留一寸安静的空白',
+      tag: '静阅 · 卡片工坊',
+      text: '把喜欢的话，安静排成好看的图',
       richHtml: '',
       footerOverrideEnabled: false,
       footerOverride: '',
       bgImageId: null
     },
     {
-      id: 'sample_1',
+      id: 'guide_1',
       type: 'body',
-      tag: '慢下来',
-      text: '生活里很多焦躁，并不是事情真的来不及，而是我们总想同时抓住太多结果。把目光收回眼前正在做的这一件事，反而会发现时间宽裕了许多，心也跟着稳了下来。',
-      richHtml: '生活里很多焦躁，并不是事情真的来不及，而是我们总想同时抓住太多结果。<u>把目光收回眼前正在做的这一件事</u>，反而会发现时间宽裕了许多，心也跟着稳了下来。',
+      tag: '这是什么',
+      text: '一个打开网页就能用的文字卡片工具。适合把读书摘录、日常语录、随笔短句，快速排成适合发小红书和朋友圈的干净图文。不用注册登录，也不用下载安装软件。',
+      richHtml: '一个打开网页就能用的文字卡片工具。适合把读书摘录、日常语录、随笔短句，快速排成适合发<u>小红书和朋友圈</u>的干净图文。不用注册登录，也不用下载安装软件。',
       footerOverrideEnabled: false,
       footerOverride: '',
       bgImageId: null
     },
     {
-      id: 'sample_2',
+      id: 'guide_2',
       type: 'body',
-      tag: '留白',
-      text: '读一本书，不必急着划满整页。真正留在生活里的，往往只是某一个安静的下午，击中你的那一句话。把喜欢的句子收成卡片，也是在给自己的注意力存档。',
-      richHtml: '读一本书，不必急着划满整页。<u>真正留在生活里的，往往只是某一个安静的下午，击中你的那一句话。</u>把喜欢的句子收成卡片，也是在给自己的注意力存档。',
+      tag: '重点划线和加粗',
+      text: '在左边写字时，选中任意一句话，点一下「下划线」或「加粗」就能突出重点。就算调成两端对齐，整条下划线也会连贯不断开。按 Ctrl+U 和 Ctrl+B 也能快速操作。',
+      richHtml: '在左边写字时，选中任意一句话，点一下「<u>下划线</u>」或「<strong>加粗</strong>」就能突出重点。就算调成两端对齐，整条下划线也会连贯不断开。按 Ctrl+U 和 Ctrl+B 也能快速操作。',
       footerOverrideEnabled: false,
       footerOverride: '',
       bgImageId: null
     },
     {
-      id: 'sample_3',
+      id: 'guide_3',
       type: 'body',
-      tag: '长期主义',
-      text: '所谓审美与判断力，从来不是一天练成的。每天记下一句值得反复读的话，每周整理一组干净的图文，时间会把零散的灵感，慢慢沉淀成你自己的风格。',
-      richHtml: '所谓审美与判断力，从来不是一天练成的。每天记下一句值得反复读的话，每周整理一组干净的图文，<u>时间会把零散的灵感，慢慢沉淀成你自己的风格。</u>',
+      tag: '封面和正文分开排',
+      text: '点左上角可以在「正文卡」和「封面卡」之间切换。封面卡会自动放大主标题、配上细线和副标题，发一组小红书图集时，第一张封面和后面的正文天然成套。',
+      richHtml: '点左上角可以在「正文卡」和「<strong>封面卡</strong>」之间切换。封面卡会自动放大主标题、配上细线和副标题，发一组小红书图集时，第一张封面和后面的正文天然成套。',
+      footerOverrideEnabled: false,
+      footerOverride: '',
+      bgImageId: null
+    },
+    {
+      id: 'guide_4',
+      type: 'body',
+      tag: '一屏调好样子',
+      text: '右边把最常用的开关都排好了：换配色、换字体、调加粗、拉字号和间距、换装饰细线。不用来回翻页，边写边看中间的实时效果。觉得字体太大或太小，点一下「适配」就会自动调到刚好的大小。',
+      richHtml: '右边把最常用的开关都排好了：换配色、换字体、调加粗、拉字号和间距、换装饰细线。<u>不用来回翻页，边写边看中间的实时效果。</u>觉得字体太大或太小，点一下「适配」就会自动调到刚好的大小。',
+      footerOverrideEnabled: false,
+      footerOverride: '',
+      bgImageId: null
+    },
+    {
+      id: 'guide_5',
+      type: 'body',
+      tag: '换上自己的背景图',
+      text: '点击右边的「背景图」可以传自己的照片或纹理图，也能直接拖进去。支持铺满、完整显示、或者按原图比例改画布大小，还能加一层淡淡的遮罩和柔焦，让字在照片上也清清楚楚。',
+      richHtml: '点击右边的「<strong>背景图</strong>」可以传自己的照片或纹理图，也能直接拖进去。支持铺满、完整显示、或者按原图比例改画布大小，<u>还能加一层淡淡的遮罩和柔焦</u>，让字在照片上也清清楚楚。',
+      footerOverrideEnabled: false,
+      footerOverride: '',
+      bgImageId: null
+    },
+    {
+      id: 'guide_6',
+      type: 'body',
+      tag: '一次做一整套',
+      text: '手里有一篇长笔记，点「批量拆卡」粘贴进去，按空行就能一下拆成好几张。底部的落款填一次，整套卡片都会同步显示。平时调好的字体、配色和底图还能点「存模板」，下次做新图一键套用。',
+      richHtml: '手里有一篇长笔记，点「<strong>批量拆卡</strong>」粘贴进去，按空行就能一下拆成好几张。底部的落款填一次，整套卡片都会同步显示。平时调好的字体、配色和底图还能点「<strong>存模板</strong>」，下次做新图一键套用。',
+      footerOverrideEnabled: false,
+      footerOverride: '',
+      bgImageId: null
+    },
+    {
+      id: 'guide_7',
+      type: 'body',
+      tag: '保存和分享',
+      text: '做完可以直接导出高清图片，多张卡片可以「打包 ZIP」一次下载，不用一张张点。想连文字一起发帖，点「复制配文」就能把整套正文干净复制下来。',
+      richHtml: '做完可以直接导出高清图片，多张卡片可以「<strong>打包 ZIP</strong>」一次下载，不用一张张点。想连文字一起发帖，点「<strong>复制配文</strong>」就能把整套正文干净复制下来。',
+      footerOverrideEnabled: false,
+      footerOverride: '',
+      bgImageId: null
+    },
+    {
+      id: 'guide_8',
+      type: 'body',
+      tag: '小提醒',
+      text: '所有卡片、模板和图片都保存在你当前这台电脑的浏览器里，关掉网页也不会丢。如果换电脑或打算清理浏览器缓存，记得先去「我的合集」里导出一份备份文件留存。',
+      richHtml: '所有卡片、模板和图片都保存在你当前这台电脑的浏览器里，<u>关掉网页也不会丢。</u>如果换电脑或打算清理浏览器缓存，记得先去「我的合集」里导出一份备份文件留存。',
       footerOverrideEnabled: false,
       footerOverride: '',
       bgImageId: null

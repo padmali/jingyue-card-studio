@@ -1632,7 +1632,7 @@
       saveAll(true);
       await activateDeck(sample);
       renderLibraryDrawer();
-      showToast('已载入示例合集');
+      showToast('已载入「使用说明」合集');
     });
 
     // 批量拆卡与 CSV 导入弹窗
