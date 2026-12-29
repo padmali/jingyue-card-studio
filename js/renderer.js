@@ -102,7 +102,6 @@
   }
 
   function getEffectiveFooter(card, cfg) {
-    if (!cfg.showFooter) return '';
     if (card && card.footerOverrideEnabled) {
       return (card.footerOverride || '').trim();
     }
@@ -388,22 +387,29 @@
     ctx.restore();
   }
 
-  // 杂志扉页级「封面卡」排版渲染
+  // 纯函数：把数值限制在闭区间内
+  function clamp(num, min, max) {
+    return Math.max(min, Math.min(max, num));
+  }
+
+  // 杂志扉页级「封面卡」排版渲染（字号/行距/字距/段距/边距均实时联动，标题与正文按视觉比例协调缩放）
   function renderCoverContent(ctx, card, cfg, safe, colors, baseW, state, updateOverflowState) {
     const titleText = (card.tag || '').trim() || '未命名封面';
     const titleLen = Array.from(titleText).length;
-    let titleSize = Math.round(baseW * 0.084);
-    if (titleLen > 20) titleSize = Math.round(baseW * 0.048);
-    else if (titleLen > 12) titleSize = Math.round(baseW * 0.058);
-    else if (titleLen > 6) titleSize = Math.round(baseW * 0.072);
+    const baseSize = Number(cfg.fontSize) || 40;
+    let titleRatio = 1.92;
+    if (titleLen > 20) titleRatio = 1.18;
+    else if (titleLen > 12) titleRatio = 1.42;
+    else if (titleLen > 6) titleRatio = 1.68;
+    const titleSize = clamp(Math.round(baseSize * titleRatio), 28, 138);
 
     const coverAlign = cfg.align || 'center';
     const coverTitleCfg = {
       ...cfg,
       weight: Math.max(500, cfg.weight),
-      lineHeight: 1.42,
-      letterSpacing: Math.max(2, cfg.letterSpacing + 1),
-      paraSpacing: 16,
+      lineHeight: Math.max(1.12, Number((cfg.lineHeight * 0.72).toFixed(2))),
+      letterSpacing: Math.max(0, Number(cfg.letterSpacing) + 1),
+      paraSpacing: Math.round(cfg.paraSpacing * 0.55),
       align: coverAlign,
       indent: false
     };
@@ -414,25 +420,25 @@
       .map((line) => Array.from(line.trim()).map((ch) => ({ ch, underline: false, bold: false })))
       .filter((arr) => arr.length > 0);
 
-    const titleMaxW = Math.max(220, safe.w * 0.92);
+    const titleMaxW = Math.max(200, safe.w);
     const titleLayout = computeLayout(ctx, titleTokens, coverTitleCfg, titleMaxW, titleSize);
 
     const subParsed = Jingyue.richtext.getCardParagraphTokens(card);
     const hasSub = subParsed.paragraphs.length > 0;
-    const subSize = Math.min(34, Math.max(24, Math.round(cfg.fontSize * 0.8)));
+    const subSize = Math.max(18, Math.round(baseSize * 0.85));
     const subCfg = {
       ...cfg,
-      lineHeight: 1.85,
-      letterSpacing: Math.max(1.5, cfg.letterSpacing),
-      paraSpacing: 22,
+      lineHeight: cfg.lineHeight,
+      letterSpacing: cfg.letterSpacing,
+      paraSpacing: cfg.paraSpacing,
       align: coverAlign,
       indent: false
     };
-    const subMaxW = coverAlign === 'center' ? Math.max(220, safe.w * 0.84) : titleMaxW;
+    const subMaxW = coverAlign === 'center' ? Math.max(200, safe.w * 0.92) : titleMaxW;
     const subLayout = hasSub ? computeLayout(ctx, subParsed.paragraphs, subCfg, subMaxW, subSize) : null;
 
-    const ruleGapTop = hasSub ? 44 : 0;
-    const ruleGapBottom = hasSub ? 40 : 0;
+    const ruleGapTop = hasSub ? Math.max(18, Math.round(28 + cfg.paraSpacing * 0.45)) : 0;
+    const ruleGapBottom = hasSub ? Math.max(16, Math.round(24 + cfg.paraSpacing * 0.42)) : 0;
     const totalH = titleLayout.totalHeight + (hasSub ? ruleGapTop + ruleGapBottom + subLayout.totalHeight : 0);
 
     if (updateOverflowState) {
@@ -441,7 +447,7 @@
 
     let startY = safe.y + (safe.h - totalH) * 0.45;
     if (cfg.valign === 'center') startY = safe.y + (safe.h - totalH) * 0.5;
-    else if (cfg.valign === 'top') startY = safe.y + 24;
+    else if (cfg.valign === 'top') startY = safe.y + 12;
     if (startY < safe.y) startY = safe.y;
 
     const titleX = coverAlign === 'center' ? safe.x + (safe.w - titleMaxW) * 0.5 : safe.x;
@@ -468,7 +474,7 @@
       ctx.restore();
 
       const subX = coverAlign === 'center' ? safe.x + (safe.w - subMaxW) * 0.5 : safe.x;
-      drawTokenBlocks(ctx, subLayout, subX, subMaxW, ruleY + ruleGapBottom, subCfg, subSize, colors.text, 0.76);
+      drawTokenBlocks(ctx, subLayout, subX, subMaxW, ruleY + ruleGapBottom, subCfg, subSize, colors.text, 0.78);
     }
   }
 
@@ -547,8 +553,14 @@
       ? (state.deckCategory || '').trim()
       : (card.tag || '').trim();
 
+    const baseSize = Number(cfg.fontSize) || 40;
+    const tagFontSize = isCover
+      ? clamp(Math.round(baseSize * 0.48), 15, 30)
+      : clamp(Math.round(baseSize * 0.55), 16, 36);
+    const indexFontSize = clamp(Math.round(baseSize * 0.5), 15, 28);
+
     if (cfg.showTag && topTagText) {
-      ctx.font = `500 ${isCover ? 19 : 22}px ${metaFont}`;
+      ctx.font = `500 ${tagFontSize}px ${metaFont}`;
       ctx.fillStyle = colors.accent;
       ctx.globalAlpha = isCover ? 0.8 : 0.92;
       ctx.textAlign = 'left';
@@ -577,7 +589,7 @@
     }
 
     if (cfg.showIndex) {
-      ctx.font = `400 20px ${metaFont}`;
+      ctx.font = `400 ${indexFontSize}px ${metaFont}`;
       ctx.fillStyle = colors.accent;
       ctx.globalAlpha = 0.74;
       ctx.textAlign = 'right';
@@ -626,7 +638,7 @@
       drawTokenBlocks(ctx, layout, contentX, contentW, startY, cfg, cfg.fontSize, colors.text, 1);
     }
 
-    // 7) 底部脚注（整套统一 + 单卡覆盖 + 对齐可切换）
+    // 7) 底部脚注（整套统一对齐 + 可选单卡文字覆盖）
     const footerText = getEffectiveFooter(card, cfg);
     if (footerText) {
       const footerY = baseH - Math.max(58, Math.round(cfg.padding * 0.56));
@@ -634,7 +646,7 @@
       const maxFooterW = Math.max(200, baseW - cfg.padding * 2);
 
       ctx.save();
-      let footerSize = 19;
+      let footerSize = clamp(Math.round(baseSize * 0.475), 14, 26);
       ctx.font = `400 ${footerSize}px ${metaFont}`;
       let fw = measureTrackedText(ctx, footerText, 2.8);
       if (fw > maxFooterW) {
@@ -697,6 +709,57 @@
     const parsed = Jingyue.richtext.getCardParagraphTokens(card);
     const measureCanvas = document.createElement('canvas');
     const mctx = measureCanvas.getContext('2d');
+
+    if (card.type === 'cover') {
+      const titleText = (card.tag || '').trim() || '未命名封面';
+      const titleLen = Array.from(titleText).length;
+      let titleRatio = 1.92;
+      if (titleLen > 20) titleRatio = 1.18;
+      else if (titleLen > 12) titleRatio = 1.42;
+      else if (titleLen > 6) titleRatio = 1.68;
+      const coverAlign = cfg.align || 'center';
+      const titleTokens = titleText
+        .replace(/\r\n/g, '\n')
+        .split('\n')
+        .map((line) => Array.from(line.trim()).map((ch) => ({ ch, underline: false, bold: false })))
+        .filter((arr) => arr.length > 0);
+      const hasSub = parsed.paragraphs.length > 0;
+      const ruleGapTop = hasSub ? Math.max(18, Math.round(28 + cfg.paraSpacing * 0.45)) : 0;
+      const ruleGapBottom = hasSub ? Math.max(16, Math.round(24 + cfg.paraSpacing * 0.42)) : 0;
+      const targetCoverH = safe.h * 0.88;
+      let lo = 24;
+      let hi = 72;
+      let best = 24;
+      while (lo <= hi) {
+        const mid = Math.floor((lo + hi) / 2);
+        const tSize = clamp(Math.round(mid * titleRatio), 28, 138);
+        const tCfg = {
+          ...cfg,
+          weight: Math.max(500, cfg.weight),
+          lineHeight: Math.max(1.12, Number((cfg.lineHeight * 0.72).toFixed(2))),
+          letterSpacing: Math.max(0, Number(cfg.letterSpacing) + 1),
+          paraSpacing: Math.round(cfg.paraSpacing * 0.55),
+          align: coverAlign,
+          indent: false
+        };
+        const tLayout = computeLayout(mctx, titleTokens, tCfg, Math.max(200, safe.w), tSize);
+        let totalH = tLayout.totalHeight;
+        if (hasSub) {
+          const sSize = Math.max(18, Math.round(mid * 0.85));
+          const sCfg = { ...cfg, align: coverAlign, indent: false };
+          const sMaxW = coverAlign === 'center' ? Math.max(200, safe.w * 0.92) : Math.max(200, safe.w);
+          const sLayout = computeLayout(mctx, parsed.paragraphs, sCfg, sMaxW, sSize);
+          totalH += ruleGapTop + ruleGapBottom + sLayout.totalHeight;
+        }
+        if (totalH <= targetCoverH) {
+          best = mid;
+          lo = mid + 1;
+        } else {
+          hi = mid - 1;
+        }
+      }
+      return Math.min(best, 48);
+    }
 
     let lo = 24;
     let hi = 72;

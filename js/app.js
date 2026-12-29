@@ -211,32 +211,13 @@
   }
 
   function buildThemeControls() {
-    const row = document.getElementById('themeGrid');
     const dots = document.getElementById('pillThemeDots');
-    row.innerHTML = '';
     dots.innerHTML = '';
 
     Object.values(THEMES).forEach((t) => {
       const bgPreview = t.id === 'aura'
         ? 'radial-gradient(circle at 25% 25%, #EAE6F3, #F6F7FA 55%, #E1EEF0)'
         : t.bg;
-
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.dataset.theme = t.id;
-      btn.className = 'theme-dot-btn';
-      btn.title = `${t.name} (${t.sub})`;
-      btn.setAttribute('aria-label', `主题：${t.name}`);
-      btn.style.background = bgPreview;
-      btn.addEventListener('click', () => {
-        const cfg = getActiveDeck().config;
-        cfg.themeId = t.id;
-        cfg.customColors = null;
-        saveAll();
-        syncControlsUI({ syncEditor: false });
-        scheduleRender();
-      });
-      row.appendChild(btn);
 
       const dot = document.createElement('button');
       dot.type = 'button';
@@ -318,8 +299,30 @@
         if (ui.bgScopeUI === 'card' && deck.config.bgImage.id) {
           titleEl.textContent = '沿用整套，点此单独换图';
         } else {
-          titleEl.textContent = '点击或拖拽上传图片';
+          titleEl.textContent = '点击或拖入图片';
         }
+      }
+    }
+
+    // 同步底部圆形背景图按钮（空白圆圈 + 号 vs 已传缩略图）
+    const circleBtn = document.getElementById('btnBgCircle');
+    const circlePlus = document.getElementById('bgCirclePlusIcon');
+    const circleThumb = document.getElementById('bgCircleThumb');
+    if (circleBtn && circlePlus && circleThumb) {
+      if (effectiveCached && effectiveCached.url) {
+        circleBtn.classList.add('has-image');
+        circleBtn.title = '调整背景图';
+        circleBtn.setAttribute('aria-label', '调整背景图');
+        circlePlus.classList.add('is-hidden');
+        circleThumb.src = effectiveCached.url;
+        circleThumb.classList.remove('is-hidden');
+      } else {
+        circleBtn.classList.remove('has-image', 'is-open');
+        circleBtn.title = '上传背景图';
+        circleBtn.setAttribute('aria-label', '上传背景图');
+        circlePlus.classList.remove('is-hidden');
+        circleThumb.removeAttribute('src');
+        circleThumb.classList.add('is-hidden');
       }
     }
 
@@ -355,37 +358,68 @@
     const total = deck.cards.length;
     const isCover = card.type === 'cover';
 
-    // 顶栏与页码
+    // 顶栏与页码跳转
     document.getElementById('headerDeckName').textContent = deck.name || '未命名合集';
     document.getElementById('headerCount').textContent = `${total} 张`;
     document.getElementById('drawerBtnBadge').textContent = `${deck.currentIndex + 1}/${total}`;
-    document.getElementById('stagePageNum').textContent = `${deck.currentIndex + 1} / ${total}`;
+    const pageInput = document.getElementById('pageJumpInput');
+    if (pageInput && document.activeElement !== pageInput) {
+      pageInput.value = String(deck.currentIndex + 1);
+      pageInput.max = String(total);
+    }
+    const pageTotal = document.getElementById('pageJumpTotal');
+    if (pageTotal) pageTotal.textContent = `/ ${total}`;
+    if (previewCanvas) {
+      previewCanvas.classList.toggle('is-swipeable', total > 1);
+    }
+    const jumpPop = document.getElementById('pageJumpPopover');
+    if (jumpPop && !jumpPop.classList.contains('is-hidden')) {
+      renderPageJumpList();
+    }
 
-    // 卡片类型与动态文案
+    // 卡片类型与动态文案（封面卡不把左上角分类标签开关挂在主标题旁）
     document.querySelectorAll('.ctype-opt').forEach((el) => {
       el.classList.toggle('is-active', el.dataset.ctype === (card.type || 'body'));
     });
     document.getElementById('cardTagLabel').textContent = isCover ? '封面主标题' : '顶部眉题 / 标签';
     document.getElementById('cardTagInput').placeholder = isCover ? '输入醒目简短的封面标题' : '例如：调心、读书札记';
     document.getElementById('cardEditorLabel').textContent = isCover ? '副标题 / 引言（可选）' : '正文内容';
+    document.getElementById('toggleTag').classList.toggle('is-hidden', isCover);
+    document.getElementById('coverCategoryTagRow').classList.toggle('is-hidden', !isCover);
 
     if (options.syncEditor !== false && richEditorCtrl) {
       richEditorCtrl.setCardContent(card);
     }
     document.getElementById('cardTagInput').value = card.tag || '';
-    document.getElementById('globalFooterInput').value = cfg.globalFooter || '';
-    document.getElementById('cardFooterOverrideInput').value = card.footerOverride || '';
-    document.getElementById('cardFooterOverrideInput').disabled = !card.footerOverrideEnabled;
+
+    const overrideOn = Boolean(card.footerOverrideEnabled);
+    const footerInput = document.getElementById('footerTextInput');
+    if (footerInput) {
+      footerInput.value = overrideOn ? (card.footerOverride || '') : (cfg.globalFooter || '');
+      footerInput.placeholder = overrideOn ? '仅当前卡显示的脚注' : '例如：— 静阅摘录';
+    }
 
     setSwitch('toggleTag', cfg.showTag);
+    setSwitch('toggleCoverCategoryTag', cfg.showTag);
     setSwitch('toggleIndex', cfg.showIndex);
-    setSwitch('toggleFooter', cfg.showFooter);
-    setSwitch('toggleFooterOverride', Boolean(card.footerOverrideEnabled));
+    setSwitch('toggleFooterOverride', overrideOn);
     updateTextStats();
 
     document.querySelectorAll('.falign-opt').forEach((el) => {
       el.classList.toggle('is-active', el.dataset.falign === (cfg.footerAlign || 'right'));
     });
+
+    // 画布两侧轻量翻页暗示按钮状态
+    const prevHint = document.getElementById('stagePrevHint');
+    const nextHint = document.getElementById('stageNextHint');
+    if (prevHint) {
+      prevHint.classList.toggle('is-hidden', total <= 1);
+      prevHint.disabled = deck.currentIndex <= 0;
+    }
+    if (nextHint) {
+      nextHint.classList.toggle('is-hidden', total <= 1);
+      nextHint.disabled = deck.currentIndex >= total - 1;
+    }
 
     // 排版滑块（紧凑数值）
     document.getElementById('sliderFontSize').value = cfg.fontSize;
@@ -421,21 +455,14 @@
       el.classList.toggle('is-active', el.dataset.scale === String(cfg.exportScale));
     });
 
-    // 画幅比例
+    // 画幅比例（仅保留底部悬浮工具栏一处）
     const hasCustomRatio = Boolean(cfg.customRatio && cfg.customRatio.w && cfg.customRatio.h);
-    document.getElementById('ratioCustomBtn').classList.toggle('is-hidden', !hasCustomRatio);
     document.getElementById('pillRatioCustomBtn').classList.toggle('is-hidden', !hasCustomRatio);
-    document.querySelectorAll('.ratio-opt').forEach((el) => {
-      el.classList.toggle('is-active', el.dataset.ratio === cfg.ratio);
-    });
     document.querySelectorAll('.pill-ratio').forEach((el) => {
       el.classList.toggle('is-active', el.dataset.ratio === cfg.ratio);
     });
 
     // 主题与装饰
-    document.querySelectorAll('.theme-dot-btn').forEach((el) => {
-      el.classList.toggle('is-active', el.dataset.theme === cfg.themeId);
-    });
     document.querySelectorAll('.pill-dot').forEach((el) => {
       el.classList.toggle('is-active', el.dataset.theme === cfg.themeId);
     });
@@ -443,11 +470,15 @@
       el.classList.toggle('is-active', el.dataset.decor === cfg.decor);
     });
 
-    // 进阶颜色
+    // 文字与配色（常驻可见）
     const colors = renderer.getActiveColors(cfg);
     document.getElementById('colorBg').value = colors.bg;
     document.getElementById('colorText').value = colors.text;
     document.getElementById('colorAccent').value = colors.accent;
+    const normText = String(colors.text || '').toUpperCase();
+    document.querySelectorAll('.ink-preset-btn').forEach((btn) => {
+      btn.classList.toggle('is-active', String(btn.dataset.text || '').toUpperCase() === normText);
+    });
 
     syncBgControlsUI();
   }
@@ -1071,6 +1102,7 @@
       saveAll();
       syncBgControlsUI();
       scheduleRender();
+      openBgPopover();
       if (persisted) {
         showToast(ui.bgScopeUI === 'card' ? '已为当前卡片设置背景图' : '已为当前合集设置背景图');
       } else {
@@ -1094,7 +1126,256 @@
     saveAll();
     syncBgControlsUI();
     scheduleRender();
+    const stillHasEff = Boolean(renderer.getEffectiveBgImageId(getCurrentCard(), deck.config));
+    if (!stillHasEff) closeBgPopover();
     showToast(ui.bgScopeUI === 'card' ? '已清除当前卡独立背景' : '已清除合集背景图');
+  }
+
+  /* ===== 底部浮层（卡片跳转菜单 & 背景图面板） ===== */
+  function renderPageJumpList() {
+    const deck = getActiveDeck();
+    const listEl = document.getElementById('pageJumpList');
+    const metaEl = document.getElementById('pageJumpPopoverMeta');
+    if (!listEl) return;
+    if (metaEl) metaEl.textContent = `共 ${deck.cards.length} 张`;
+    listEl.innerHTML = '';
+
+    deck.cards.forEach((card, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      const isCurrent = idx === deck.currentIndex;
+      btn.className = `jump-row${isCurrent ? ' is-current' : ''}`;
+      btn.setAttribute('role', 'option');
+      btn.setAttribute('aria-selected', isCurrent ? 'true' : 'false');
+
+      const num = String(idx + 1).padStart(2, '0');
+      const parsed = richtext.getCardParagraphTokens(card);
+      const rawText = (card.tag && card.tag.trim()) || parsed.plainText.replace(/\s+/g, ' ') || '空白卡片';
+      const label = rawText.slice(0, 26) + (rawText.length > 26 ? '…' : '');
+      const coverPill = card.type === 'cover' ? '<span class="card-type-pill">封面</span>' : '';
+
+      btn.innerHTML = `
+        <span class="jump-row-num tabular-nums">${num}</span>
+        ${coverPill}
+        <span class="jump-row-text">${richtext.escapeHtml(label)}</span>
+      `;
+      btn.addEventListener('click', () => {
+        switchCard(idx);
+        closePageJumpPopover();
+      });
+      listEl.appendChild(btn);
+      if (isCurrent) {
+        requestAnimationFrame(() => btn.scrollIntoView({ block: 'nearest' }));
+      }
+    });
+  }
+
+  function openPageJumpPopover() {
+    closeBgPopover();
+    const pop = document.getElementById('pageJumpPopover');
+    const caret = document.getElementById('btnTogglePageMenu');
+    renderPageJumpList();
+    pop.classList.remove('is-hidden');
+    if (caret) caret.setAttribute('aria-expanded', 'true');
+  }
+
+  function closePageJumpPopover() {
+    const pop = document.getElementById('pageJumpPopover');
+    const caret = document.getElementById('btnTogglePageMenu');
+    if (pop) pop.classList.add('is-hidden');
+    if (caret) caret.setAttribute('aria-expanded', 'false');
+  }
+
+  function openBgPopover() {
+    closePageJumpPopover();
+    syncBgControlsUI();
+    document.getElementById('bgPopover').classList.remove('is-hidden');
+    const btn = document.getElementById('btnBgCircle');
+    if (btn) btn.classList.add('is-open');
+  }
+
+  function closeBgPopover() {
+    const pop = document.getElementById('bgPopover');
+    if (pop) pop.classList.add('is-hidden');
+    const btn = document.getElementById('btnBgCircle');
+    if (btn) btn.classList.remove('is-open');
+  }
+
+  function closeDockPopovers() {
+    closePageJumpPopover();
+    closeBgPopover();
+  }
+
+  /* ===== 左侧编辑栏宽度拖拽 ===== */
+  const SIDEBAR_WIDTH_KEY = 'jingyue_sidebar_width';
+  const DEFAULT_SIDEBAR_WIDTH = 310;
+
+  function applySidebarWidth(width) {
+    const maxW = Math.min(560, Math.max(280, window.innerWidth - 520));
+    const clamped = Math.max(240, Math.min(maxW, Math.round(width)));
+    document.documentElement.style.setProperty('--sidebar-width', `${clamped}px`);
+    return clamped;
+  }
+
+  function initSidebarResizer() {
+    const resizer = document.getElementById('sidebarResizer');
+    const sidebar = document.querySelector('.studio-sidebar');
+    if (!resizer || !sidebar) return;
+
+    try {
+      const saved = parseInt(global.localStorage.getItem(SIDEBAR_WIDTH_KEY), 10);
+      if (Number.isFinite(saved) && saved >= 240) {
+        applySidebarWidth(saved);
+      }
+    } catch (_err) {}
+
+    let dragging = false;
+    let startX = 0;
+    let startW = 0;
+
+    resizer.addEventListener('pointerdown', (e) => {
+      if (window.innerWidth < 1024) return;
+      dragging = true;
+      startX = e.clientX;
+      startW = sidebar.getBoundingClientRect().width;
+      resizer.classList.add('is-dragging');
+      document.body.classList.add('is-resizing-sidebar');
+      resizer.setPointerCapture(e.pointerId);
+      e.preventDefault();
+    });
+
+    resizer.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const next = startW + (e.clientX - startX);
+      applySidebarWidth(next);
+    });
+
+    const endDrag = (e) => {
+      if (!dragging) return;
+      dragging = false;
+      resizer.classList.remove('is-dragging');
+      document.body.classList.remove('is-resizing-sidebar');
+      if (e && resizer.hasPointerCapture(e.pointerId)) {
+        resizer.releasePointerCapture(e.pointerId);
+      }
+      const finalW = Math.round(sidebar.getBoundingClientRect().width);
+      try {
+        global.localStorage.setItem(SIDEBAR_WIDTH_KEY, String(finalW));
+      } catch (_err) {}
+    };
+
+    resizer.addEventListener('pointerup', endDrag);
+    resizer.addEventListener('pointercancel', endDrag);
+
+    resizer.addEventListener('dblclick', () => {
+      const w = applySidebarWidth(DEFAULT_SIDEBAR_WIDTH);
+      try {
+        global.localStorage.setItem(SIDEBAR_WIDTH_KEY, String(w));
+      } catch (_err) {}
+    });
+
+    window.addEventListener('resize', () => {
+      if (window.innerWidth < 1024) return;
+      const cur = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--sidebar-width'), 10);
+      if (Number.isFinite(cur) && cur > 0) {
+        applySidebarWidth(cur);
+      }
+    });
+  }
+
+  /* ===== 画布左右手势拖动翻页 ===== */
+  function initCanvasSwipeGesture() {
+    const wrap = document.getElementById('stageWrap');
+    if (!wrap || !previewCanvas) return;
+
+    let activeId = null;
+    let startX = 0;
+    let startY = 0;
+    let startTime = 0;
+    let locked = null; // 'x' | 'y' | null
+    let lastDx = 0;
+
+    wrap.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      const deck = getActiveDeck();
+      if (!deck || deck.cards.length <= 1) return;
+      if (e.target.closest('.floating-dock')) return;
+
+      activeId = e.pointerId;
+      startX = e.clientX;
+      startY = e.clientY;
+      startTime = Date.now();
+      locked = null;
+      lastDx = 0;
+      previewCanvas.classList.add('is-dragging');
+      try {
+        wrap.setPointerCapture(e.pointerId);
+      } catch (_err) {}
+    });
+
+    wrap.addEventListener('pointermove', (e) => {
+      if (activeId !== e.pointerId) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+
+      if (!locked && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) {
+        locked = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+      }
+      if (locked === 'y') return;
+
+      if (locked === 'x') {
+        lastDx = dx;
+        const deck = getActiveDeck();
+        const atStart = deck.currentIndex === 0 && dx > 0;
+        const atEnd = deck.currentIndex === deck.cards.length - 1 && dx < 0;
+        const resistance = (atStart || atEnd) ? 0.08 : 0.18;
+        const tx = Math.max(-28, Math.min(28, dx * resistance));
+        const op = 1 - Math.min(0.08, Math.abs(dx) / 900);
+        previewCanvas.style.transform = `translateX(${tx}px)`;
+        previewCanvas.style.opacity = String(op);
+      }
+    });
+
+    const finishSwipe = (e) => {
+      if (activeId !== e.pointerId) return;
+      const dx = lastDx;
+      const dt = Math.max(1, Date.now() - startTime);
+      const isQuickFlick = dt < 260 && Math.abs(dx) > 40;
+      const deck = getActiveDeck();
+
+      previewCanvas.classList.remove('is-dragging');
+      previewCanvas.style.transform = '';
+      previewCanvas.style.opacity = '';
+      activeId = null;
+      locked = null;
+      lastDx = 0;
+
+      try {
+        if (wrap.hasPointerCapture(e.pointerId)) wrap.releasePointerCapture(e.pointerId);
+      } catch (_err) {}
+
+      if (Math.abs(dx) >= 64 || isQuickFlick) {
+        const dir = dx > 0 ? -1 : 1;
+        const target = deck.currentIndex + dir;
+        if (target >= 0 && target < deck.cards.length) {
+          switchCard(target);
+          // 轻微克制的切页入场反馈
+          previewCanvas.style.transition = 'none';
+          previewCanvas.style.transform = `translateX(${dir > 0 ? 10 : -10}px)`;
+          previewCanvas.style.opacity = '0.92';
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              previewCanvas.style.transition = '';
+              previewCanvas.style.transform = '';
+              previewCanvas.style.opacity = '';
+            });
+          });
+        }
+      }
+    };
+
+    wrap.addEventListener('pointerup', finishSwipe);
+    wrap.addEventListener('pointercancel', finishSwipe);
   }
 
   async function handleCustomFontFile(file) {
@@ -1143,7 +1424,7 @@
   }
 
   function bindEvents() {
-    // 字体下拉选择 & 进阶颜色开关
+    // 字体下拉选择 & 字/线/底自定义色板开关
     document.getElementById('fontSelect').addEventListener('change', (e) => {
       getActiveDeck().config.font = e.target.value;
       saveAll();
@@ -1153,8 +1434,10 @@
         scheduleRender();
       }
     });
-    document.getElementById('btnToggleColors').addEventListener('click', () => {
-      document.getElementById('customColorBox').classList.toggle('is-hidden');
+    document.getElementById('btnToggleColors').addEventListener('click', (e) => {
+      const box = document.getElementById('customColorBox');
+      const hidden = box.classList.toggle('is-hidden');
+      e.currentTarget.setAttribute('aria-expanded', hidden ? 'false' : 'true');
     });
 
     // 卡片类型切换（正文卡 / 封面卡）
@@ -1182,18 +1465,14 @@
       saveAll();
       scheduleRender();
     });
-    document.getElementById('globalFooterInput').addEventListener('input', (e) => {
-      const cfg = getActiveDeck().config;
-      cfg.globalFooter = e.target.value;
-      if (e.target.value.trim() && !cfg.showFooter) {
-        cfg.showFooter = true;
-        setSwitch('toggleFooter', true);
+    document.getElementById('footerTextInput').addEventListener('input', (e) => {
+      const deck = getActiveDeck();
+      const card = getCurrentCard();
+      if (card.footerOverrideEnabled) {
+        card.footerOverride = e.target.value;
+      } else {
+        deck.config.globalFooter = e.target.value;
       }
-      saveAll();
-      scheduleRender();
-    });
-    document.getElementById('cardFooterOverrideInput').addEventListener('input', (e) => {
-      getCurrentCard().footerOverride = e.target.value;
       saveAll();
       scheduleRender();
     });
@@ -1208,20 +1487,16 @@
 
     // 开关
     const bindToggle = (id, fn) => document.getElementById(id).addEventListener('click', fn);
-    bindToggle('toggleTag', () => {
+    const toggleTagVisibility = () => {
       getActiveDeck().config.showTag = !getActiveDeck().config.showTag;
       saveAll();
       syncControlsUI({ syncEditor: false });
       scheduleRender();
-    });
+    };
+    bindToggle('toggleTag', toggleTagVisibility);
+    bindToggle('toggleCoverCategoryTag', toggleTagVisibility);
     bindToggle('toggleIndex', () => {
       getActiveDeck().config.showIndex = !getActiveDeck().config.showIndex;
-      saveAll();
-      syncControlsUI({ syncEditor: false });
-      scheduleRender();
-    });
-    bindToggle('toggleFooter', () => {
-      getActiveDeck().config.showFooter = !getActiveDeck().config.showFooter;
       saveAll();
       syncControlsUI({ syncEditor: false });
       scheduleRender();
@@ -1311,7 +1586,7 @@
         syncControlsUI({ syncEditor: false });
       });
     });
-    document.querySelectorAll('.ratio-opt, .pill-ratio').forEach((el) => {
+    document.querySelectorAll('.pill-ratio').forEach((el) => {
       el.addEventListener('click', () => {
         getActiveDeck().config.ratio = el.dataset.ratio;
         saveAll();
@@ -1407,28 +1682,50 @@
       showToast('已移除自定义字体');
     });
 
-    // 背景图上传与适配
-    const dropzone = document.getElementById('bgDropzone');
+    // 背景图圆形 + 按钮、拖拽上传与浮层面板
+    const bgCircle = document.getElementById('btnBgCircle');
+    const bgPopDrop = document.getElementById('bgPopoverDrop');
     const bgInput = document.getElementById('bgImageInput');
-    dropzone.addEventListener('click', (e) => {
+
+    const bindBgDropTarget = (el) => {
+      if (!el) return;
+      el.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        el.classList.add('is-dragover');
+      });
+      el.addEventListener('dragleave', () => el.classList.remove('is-dragover'));
+      el.addEventListener('drop', (e) => {
+        e.preventDefault();
+        el.classList.remove('is-dragover');
+        handleBgImageFile(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]);
+      });
+    };
+
+    bindBgDropTarget(bgCircle);
+    bindBgDropTarget(bgPopDrop);
+
+    bgCircle.addEventListener('click', () => {
+      const deck = getActiveDeck();
+      const effId = renderer.getEffectiveBgImageId(getCurrentCard(), deck.config);
+      if (!effId) {
+        // 无背景图时：点加号直接弹出系统选文件窗口
+        bgInput.click();
+        return;
+      }
+      const pop = document.getElementById('bgPopover');
+      if (pop.classList.contains('is-hidden')) openBgPopover();
+      else closeBgPopover();
+    });
+
+    bgPopDrop.addEventListener('click', (e) => {
       if (e.target.closest('button')) return;
       bgInput.click();
     });
-    dropzone.addEventListener('keydown', (e) => {
+    bgPopDrop.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         bgInput.click();
       }
-    });
-    dropzone.addEventListener('dragover', (e) => {
-      e.preventDefault();
-      dropzone.classList.add('is-dragover');
-    });
-    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('is-dragover'));
-    dropzone.addEventListener('drop', (e) => {
-      e.preventDefault();
-      dropzone.classList.remove('is-dragover');
-      handleBgImageFile(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]);
     });
     bgInput.addEventListener('change', (e) => {
       handleBgImageFile(e.target.files && e.target.files[0]);
@@ -1518,13 +1815,34 @@
       scheduleRender();
     });
 
-    // 进阶颜色
+    // 文字颜色快捷预设 + 自由拾色器
+    document.querySelectorAll('.ink-preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const cfg = getActiveDeck().config;
+        const cur = renderer.getActiveColors(cfg);
+        cfg.customColors = {
+          ...cur,
+          text: btn.dataset.text,
+          accent: btn.dataset.accent
+        };
+        saveAll();
+        syncControlsUI({ syncEditor: false });
+        scheduleRender();
+      });
+    });
+
     const bindColor = (id, key) => {
       document.getElementById(id).addEventListener('input', (e) => {
         const cfg = getActiveDeck().config;
         const cur = renderer.getActiveColors(cfg);
         cfg.customColors = { ...cur, [key]: e.target.value };
         saveAll();
+        if (key === 'text') {
+          const norm = String(e.target.value || '').toUpperCase();
+          document.querySelectorAll('.ink-preset-btn').forEach((btn) => {
+            btn.classList.toggle('is-active', String(btn.dataset.text || '').toUpperCase() === norm);
+          });
+        }
         scheduleRender();
       });
     };
@@ -1539,12 +1857,59 @@
       showToast('已重置为方案默认色');
     });
 
-    // 智能适配与翻页
+    // 智能适配、翻页、页码输入跳转与向上下拉菜单
     document.getElementById('btnSmartFit').addEventListener('click', smartFitFontSize);
     document.getElementById('btnPillSmartFit').addEventListener('click', smartFitFontSize);
     document.getElementById('btnAutoFitInline').addEventListener('click', smartFitFontSize);
     document.getElementById('btnPrevCard').addEventListener('click', () => switchCard(getActiveDeck().currentIndex - 1));
     document.getElementById('btnNextCard').addEventListener('click', () => switchCard(getActiveDeck().currentIndex + 1));
+    document.getElementById('stagePrevHint').addEventListener('click', () => switchCard(getActiveDeck().currentIndex - 1));
+    document.getElementById('stageNextHint').addEventListener('click', () => switchCard(getActiveDeck().currentIndex + 1));
+
+    const pageInput = document.getElementById('pageJumpInput');
+    const commitPageJump = () => {
+      const deck = getActiveDeck();
+      const total = deck.cards.length;
+      const raw = parseInt(pageInput.value, 10);
+      if (!Number.isFinite(raw)) {
+        pageInput.value = String(deck.currentIndex + 1);
+        return;
+      }
+      const target = Math.max(1, Math.min(total, raw)) - 1;
+      pageInput.value = String(target + 1);
+      if (target !== deck.currentIndex) {
+        switchCard(target);
+      }
+    };
+    pageInput.addEventListener('focus', () => {
+      closeDockPopovers();
+      pageInput.select();
+    });
+    pageInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        commitPageJump();
+        pageInput.blur();
+      } else if (e.key === 'Escape') {
+        pageInput.value = String(getActiveDeck().currentIndex + 1);
+        pageInput.blur();
+      }
+    });
+    pageInput.addEventListener('blur', commitPageJump);
+
+    document.getElementById('btnTogglePageMenu').addEventListener('click', (e) => {
+      e.stopPropagation();
+      const pop = document.getElementById('pageJumpPopover');
+      if (pop.classList.contains('is-hidden')) openPageJumpPopover();
+      else closePageJumpPopover();
+    });
+
+    // 点击底部浮层外部自动收起
+    document.addEventListener('mousedown', (e) => {
+      const dock = document.querySelector('.floating-dock');
+      if (!dock || dock.contains(e.target)) return;
+      closeDockPopovers();
+    });
 
     // 套卡增删复制
     const addNewCard = () => {
@@ -1778,6 +2143,8 @@
         if (!document.getElementById('importModalOverlay').classList.contains('is-hidden')) { closeImportModal(); return; }
         if (document.getElementById('drawerOverlay').classList.contains('is-open')) { closeDrawer(); return; }
         if (!document.getElementById('libraryOverlay').classList.contains('is-hidden')) { closeLibraryDrawer(); return; }
+        if (!document.getElementById('pageJumpPopover').classList.contains('is-hidden')) { closePageJumpPopover(); return; }
+        if (!document.getElementById('bgPopover').classList.contains('is-hidden')) { closeBgPopover(); return; }
       }
       const activeEl = document.activeElement;
       const inEditable = activeEl && (
@@ -1834,6 +2201,8 @@
     buildThemeControls();
     renderPresetsList();
     bindEvents();
+    initSidebarResizer();
+    initCanvasSwipeGesture();
     syncControlsUI();
     renderer.renderCardToCanvas(previewCanvas, getRenderState(), getActiveDeck().currentIndex, 1, true);
     updateOverflowBanner();
