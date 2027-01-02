@@ -249,6 +249,18 @@
     '4:3': { w: 1200, h: 900, scene: '横图' }
   };
 
+  const CARD_SIZE_LIMITS = {
+    minW: 640,
+    maxW: 2400,
+    minH: 640,
+    maxH: 4200
+  };
+
+  const FONT_SIZE_LIMITS = {
+    min: 24,
+    max: 72
+  };
+
   const FONT_LIST = [
     {
       id: 'serif',
@@ -368,7 +380,10 @@
         richHtml: '',
         footerOverrideEnabled: false,
         footerOverride: '',
-        bgImageId: null
+        bgImageId: null,
+        ratio: null,
+        customRatio: null,
+        fontSize: null
       };
     }
     return {
@@ -379,7 +394,10 @@
       richHtml: '',
       footerOverrideEnabled: false,
       footerOverride: '',
-      bgImageId: null
+      bgImageId: null,
+      ratio: null,
+      customRatio: null,
+      fontSize: null
     };
   }
 
@@ -411,6 +429,8 @@
   Jingyue.SAMPLE_DECK_CARDS = SAMPLE_DECK_CARDS;
   Jingyue.THEMES = THEMES;
   Jingyue.RATIOS = RATIOS;
+  Jingyue.CARD_SIZE_LIMITS = CARD_SIZE_LIMITS;
+  Jingyue.FONT_SIZE_LIMITS = FONT_SIZE_LIMITS;
   Jingyue.FONT_LIST = FONT_LIST;
   Jingyue.DEFAULT_BG_IMAGE = DEFAULT_BG_IMAGE;
   Jingyue.DEFAULT_CONFIG = DEFAULT_CONFIG;
@@ -436,6 +456,92 @@
     }
     return RATIOS[cfg.ratio] || RATIOS['3:4'];
   };
+
+  function getEffectiveCardConfig(card, cfg) {
+    if (!card) return cfg;
+    const effRatio = card.ratio != null ? card.ratio : cfg.ratio;
+    const effCustomRatio = effRatio === 'custom'
+      ? (card.customRatio || cfg.customRatio)
+      : (card.customRatio != null ? card.customRatio : cfg.customRatio);
+    const effFontSize = card.fontSize != null ? card.fontSize : cfg.fontSize;
+    return {
+      ...cfg,
+      ratio: effRatio,
+      customRatio: effCustomRatio,
+      fontSize: effFontSize
+    };
+  }
+
+  function formatCustomRatioLabel(w, h) {
+    const safeW = Math.max(1, Number(w) || 1080);
+    const safeH = Math.max(1, Number(h) || 1440);
+    const r = safeW / safeH;
+    const fmt = (v) => {
+      const s = v.toFixed(1);
+      return s.endsWith('.0') ? s.slice(0, -2) : s;
+    };
+    if (Math.abs(r - 1) < 0.03) return '1:1';
+    if (r < 1) return `1:${fmt(safeH / safeW)}`;
+    return `${fmt(r)}:1`;
+  }
+
+  function getCardSizeLabel(card, cfg) {
+    const eff = getEffectiveCardConfig(card, cfg);
+    if (eff.ratio && eff.ratio !== 'custom' && RATIOS[eff.ratio]) {
+      return eff.ratio;
+    }
+    const dims = Jingyue.getCanvasDimensions(eff);
+    return formatCustomRatioLabel(dims.w, dims.h);
+  }
+
+  function isSameCardSize(cardA, cardB, cfg) {
+    const ea = getEffectiveCardConfig(cardA, cfg);
+    const eb = getEffectiveCardConfig(cardB, cfg);
+    const da = Jingyue.getCanvasDimensions(ea);
+    const db = Jingyue.getCanvasDimensions(eb);
+    return ea.ratio === eb.ratio && Math.round(da.w) === Math.round(db.w) && Math.round(da.h) === Math.round(db.h);
+  }
+
+  function isCardSizeDifferent(card, cfg) {
+    if (!card) return false;
+    const baseDims = Jingyue.getCanvasDimensions(cfg);
+    const eff = getEffectiveCardConfig(card, cfg);
+    const effDims = Jingyue.getCanvasDimensions(eff);
+    return eff.ratio !== cfg.ratio || Math.round(effDims.w) !== Math.round(baseDims.w) || Math.round(effDims.h) !== Math.round(baseDims.h);
+  }
+
+  function isCardFontDifferent(card, cfg) {
+    if (!card) return false;
+    const eff = getEffectiveCardConfig(card, cfg);
+    return Math.round(eff.fontSize) !== Math.round(cfg.fontSize);
+  }
+
+  function hasCardCustomOverrides(card) {
+    if (!card) return false;
+    return card.ratio != null || card.customRatio != null || card.fontSize != null;
+  }
+
+  function matchPresetRatio(w, h, tolerance = 0.02) {
+    const r = Math.max(1, w) / Math.max(1, h);
+    let best = null;
+    Object.entries(RATIOS).forEach(([key, dim]) => {
+      const target = dim.w / dim.h;
+      const diff = Math.abs(r - target) / target;
+      if (diff <= tolerance && (!best || diff < best.diff)) {
+        best = { key, w: dim.w, h: dim.h, targetRatio: target, diff };
+      }
+    });
+    return best;
+  }
+
+  Jingyue.getEffectiveCardConfig = getEffectiveCardConfig;
+  Jingyue.formatCustomRatioLabel = formatCustomRatioLabel;
+  Jingyue.getCardSizeLabel = getCardSizeLabel;
+  Jingyue.isSameCardSize = isSameCardSize;
+  Jingyue.isCardSizeDifferent = isCardSizeDifferent;
+  Jingyue.isCardFontDifferent = isCardFontDifferent;
+  Jingyue.hasCardCustomOverrides = hasCardCustomOverrides;
+  Jingyue.matchPresetRatio = matchPresetRatio;
 
   Jingyue.computeMatchedDimensions = function (naturalW, naturalH) {
     const rawRatio = naturalW / Math.max(1, naturalH);

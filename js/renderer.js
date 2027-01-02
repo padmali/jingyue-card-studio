@@ -2,7 +2,7 @@
   'use strict';
 
   const Jingyue = (global.Jingyue = global.Jingyue || {});
-  const { THEMES, getFontMeta, getCanvasDimensions, DEFAULT_BG_IMAGE } = Jingyue;
+  const { THEMES, getFontMeta, getCanvasDimensions, getEffectiveCardConfig, DEFAULT_BG_IMAGE } = Jingyue;
 
   const NO_START = new Set('，。、；：？！）》」』”’—…·,.!?;:)]}%‰°'.split(''));
   const NO_END = new Set('（《「『“‘([{￥$'.split(''));
@@ -479,9 +479,9 @@
   }
 
   function renderCardToCanvas(canvas, state, cardIndex, scale = 1, updateOverflowState = false) {
-    const cfg = state.config;
     const card = state.cards[cardIndex];
     if (!card) return;
+    const cfg = getEffectiveCardConfig(card, state.config);
 
     const dims = getCanvasDimensions(cfg);
     const baseW = dims.w;
@@ -696,9 +696,9 @@
   }
 
   function computeBestFontSize(state, cardIndex) {
-    const cfg = state.config;
     const card = state.cards[cardIndex];
-    if (!card) return cfg.fontSize;
+    if (!card) return state.config.fontSize;
+    const cfg = getEffectiveCardConfig(card, state.config);
 
     const dims = getCanvasDimensions(cfg);
     const safe = getSafeArea(dims.w, dims.h, cfg, card);

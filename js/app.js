@@ -5,11 +5,21 @@
   const {
     DEFAULT_CATEGORIES,
     THEMES,
+    CARD_SIZE_LIMITS,
     FONT_LIST,
     DEFAULT_BG_IMAGE,
     createBlankCard,
     createDeck,
     getFontMeta,
+    getCanvasDimensions,
+    getEffectiveCardConfig,
+    formatCustomRatioLabel,
+    getCardSizeLabel,
+    isSameCardSize,
+    isCardSizeDifferent,
+    isCardFontDifferent,
+    hasCardCustomOverrides,
+    matchPresetRatio,
     computeMatchedDimensions,
     storage,
     richtext,
@@ -42,6 +52,11 @@
   let richEditorCtrl = null;
   let rafId = null;
   let confirmCallback = null;
+  let confirmAltCallback = null;
+  let confirmCancelCallback = null;
+  let activeResizeCancel = null;
+  let sizeBadgeHideTimer = null;
+  let appliedPresetId = '';
 
   function getActiveDeck() {
     return library.decks.find((d) => d.id === library.activeDeckId) || library.decks[0];
@@ -105,17 +120,43 @@
     }, duration);
   }
 
-  function openConfirm(title, message, okLabel, onConfirm) {
+  function openConfirm(title, message, okLabel, onConfirm, options = {}) {
+    const overlay = document.getElementById('confirmOverlay');
+    const dialog = overlay.querySelector('.confirm-dialog');
+    const okBtn = document.getElementById('btnConfirmOk');
+    const altBtn = document.getElementById('btnConfirmAlt');
+
     document.getElementById('confirmTitle').textContent = title;
     document.getElementById('confirmMessage').textContent = message;
-    document.getElementById('btnConfirmOk').textContent = okLabel || '确认';
+    okBtn.textContent = okLabel || '确认';
+    okBtn.className = options.okVariant === 'primary' ? 'btn btn-primary' : 'btn btn-danger-solid';
+
+    if (options.altLabel && typeof options.onAlt === 'function') {
+      altBtn.textContent = options.altLabel;
+      altBtn.classList.remove('is-hidden');
+      dialog.classList.add('has-alt');
+      confirmAltCallback = options.onAlt;
+    } else {
+      altBtn.classList.add('is-hidden');
+      dialog.classList.remove('has-alt');
+      confirmAltCallback = null;
+    }
+
     confirmCallback = onConfirm;
-    document.getElementById('confirmOverlay').classList.remove('is-hidden');
+    confirmCancelCallback = typeof options.onCancel === 'function' ? options.onCancel : null;
+    overlay.classList.remove('is-hidden');
   }
 
-  function closeConfirm() {
-    document.getElementById('confirmOverlay').classList.add('is-hidden');
+  function closeConfirm(wasCancel = false) {
+    const overlay = document.getElementById('confirmOverlay');
+    const cancelFn = wasCancel ? confirmCancelCallback : null;
+    overlay.classList.add('is-hidden');
+    overlay.querySelector('.confirm-dialog').classList.remove('has-alt');
+    document.getElementById('btnConfirmAlt').classList.add('is-hidden');
     confirmCallback = null;
+    confirmAltCallback = null;
+    confirmCancelCallback = null;
+    if (typeof cancelFn === 'function') cancelFn();
   }
 
   function setSwitch(id, isOn) {
@@ -351,10 +392,73 @@
     document.getElementById('valBgBlur').textContent = `${bgCfg.blur}px`;
   }
 
+  function renderCardOverridePills(card, cfg) {
+    const pills = [];
+    if (isCardSizeDifferent(card, cfg)) {
+      const sizeLabel = getCardSizeLabel(card, cfg);
+      pills.push(`<span class="card-override-pill tabular-nums" title="独立画幅">${richtext.escapeHtml(sizeLabel)}</span>`);
+    }
+    if (isCardFontDifferent(card, cfg)) {
+      const eff = getEffectiveCardConfig(card, cfg);
+      pills.push(`<span class="card-override-pill tabular-nums" title="独立字号">${Math.round(eff.fontSize)}px</span>`);
+    }
+    return pills.join('');
+  }
+
+  function syncStageScrollMode() {
+    const wrap = document.getElementById('stageWrap');
+    if (!wrap || !previewCanvas) return;
+    const deck = getActiveDeck();
+    const card = getCurrentCard();
+    if (!deck || !card) return;
+
+    const effCfg = getEffectiveCardConfig(card, deck.config);
+    const dims = getCanvasDimensions(effCfg);
+    const aspectHOverW = dims.h / Math.max(1, dims.w);
+
+    const wrapStyle = getComputedStyle(wrap);
+    const padX = (parseFloat(wrapStyle.paddingLeft) || 0) + (parseFloat(wrapStyle.paddingRight) || 0);
+    const padY = (parseFloat(wrapStyle.paddingTop) || 0) + (parseFloat(wrapStyle.paddingBottom) || 0);
+    const availW = Math.max(240, wrap.clientWidth - padX);
+    const availH = Math.max(240, wrap.clientHeight - padY);
+    const fitWidthAtFullHeight = availH / Math.max(0.01, aspectHOverW);
+
+    const shouldScroll = aspectHOverW > 1.85 || (aspectHOverW > 1.25 && fitWidthAtFullHeight < 340);
+    wrap.classList.toggle('is-tall-scroll', shouldScroll);
+    if (shouldScroll) {
+      const comfortableW = Math.min(availW, Math.max(300, Math.min(500, Math.round(availW * 0.78))));
+      wrap.style.setProperty('--tall-preview-w', `${comfortableW}px`);
+    } else {
+      wrap.style.removeProperty('--tall-preview-w');
+    }
+  }
+
+  function updateSizeBadge(w, h, label, snapped) {
+    const badge = document.getElementById('canvasSizeBadge');
+    if (!badge) return;
+    clearTimeout(sizeBadgeHideTimer);
+    badge.textContent = snapped
+      ? `${w} × ${h} · ${label} 已吸附`
+      : `${w} × ${h} · ${label}`;
+    badge.classList.remove('is-hidden');
+  }
+
+  function hideSizeBadge(delay = 0) {
+    const badge = document.getElementById('canvasSizeBadge');
+    if (!badge) return;
+    clearTimeout(sizeBadgeHideTimer);
+    if (delay > 0) {
+      sizeBadgeHideTimer = setTimeout(() => badge.classList.add('is-hidden'), delay);
+    } else {
+      badge.classList.add('is-hidden');
+    }
+  }
+
   function syncControlsUI(options = {}) {
     const deck = getActiveDeck();
     const cfg = deck.config;
     const card = getCurrentCard();
+    const effCfg = getEffectiveCardConfig(card, cfg);
     const total = deck.cards.length;
     const isCover = card.type === 'cover';
 
@@ -421,9 +525,10 @@
       nextHint.disabled = deck.currentIndex >= total - 1;
     }
 
-    // 排版滑块（紧凑数值）
-    document.getElementById('sliderFontSize').value = cfg.fontSize;
-    document.getElementById('valFontSize').textContent = `${cfg.fontSize}`;
+    // 排版滑块（字号显示当前卡生效值）
+    const effFontSize = Math.round(effCfg.fontSize);
+    document.getElementById('sliderFontSize').value = effFontSize;
+    document.getElementById('valFontSize').textContent = `${effFontSize}`;
     document.getElementById('sliderLineHeight').value = cfg.lineHeight;
     document.getElementById('valLineHeight').textContent = Number(cfg.lineHeight).toFixed(2);
     document.getElementById('sliderLetterSpacing').value = cfg.letterSpacing;
@@ -455,12 +560,30 @@
       el.classList.toggle('is-active', el.dataset.scale === String(cfg.exportScale));
     });
 
-    // 画幅比例（仅保留底部悬浮工具栏一处）
-    const hasCustomRatio = Boolean(cfg.customRatio && cfg.customRatio.w && cfg.customRatio.h);
-    document.getElementById('pillRatioCustomBtn').classList.toggle('is-hidden', !hasCustomRatio);
+    // 画幅比例（显示当前卡生效值）
+    const effDims = getCanvasDimensions(effCfg);
+    const hasCustomRatio = Boolean(effCfg.ratio === 'custom' || (effCfg.customRatio && effCfg.customRatio.w && effCfg.customRatio.h));
+    const customBtn = document.getElementById('pillRatioCustomBtn');
+    customBtn.classList.toggle('is-hidden', !hasCustomRatio);
+    if (hasCustomRatio) {
+      const shownCustom = effCfg.customRatio || effDims;
+      const shortLabel = formatCustomRatioLabel(shownCustom.w, shownCustom.h);
+      customBtn.textContent = shortLabel;
+      customBtn.title = `自定义尺寸 ${Math.round(shownCustom.w)}×${Math.round(shownCustom.h)}（仅当前卡）`;
+    }
     document.querySelectorAll('.pill-ratio').forEach((el) => {
-      el.classList.toggle('is-active', el.dataset.ratio === cfg.ratio);
+      el.classList.toggle('is-active', el.dataset.ratio === effCfg.ratio);
     });
+
+    // 「应用整套」按钮启用态（仅在多卡且存在差异时启用）
+    const hasOtherSizeDiff = total > 1 && deck.cards.some((c) => !isSameCardSize(card, c, cfg));
+    const hasOtherFontDiff = total > 1 && deck.cards.some((c) => Math.round(getEffectiveCardConfig(c, cfg).fontSize) !== effFontSize);
+    const applyRatioBtn = document.getElementById('btnApplyRatioAll');
+    const applyFontBtn = document.getElementById('btnApplyFontSizeAll');
+    if (applyRatioBtn) applyRatioBtn.disabled = !hasOtherSizeDiff;
+    if (applyFontBtn) applyFontBtn.disabled = !hasOtherFontDiff;
+
+    syncStageScrollMode();
 
     // 主题与装饰
     document.querySelectorAll('.pill-dot').forEach((el) => {
@@ -725,6 +848,7 @@
       const snippet = rawSnippet.slice(0, 42) || (card.type === 'cover' ? '封面副标题（可选）' : '空白卡片');
       const suffix = rawSnippet.length > 42 ? '…' : '';
       const typePill = card.type === 'cover' ? '<span class="card-type-pill">封面</span>' : '';
+      const overridePills = renderCardOverridePills(card, deck.config);
 
       item.innerHTML = `
         <div class="drawer-card-main">
@@ -732,6 +856,7 @@
             <span class="drawer-card-num tabular-nums">${num}</span>
             ${typePill}
             <span class="drawer-card-tag">${richtext.escapeHtml(card.tag || '无眉题')}</span>
+            ${overridePills}
           </div>
           <p class="drawer-card-snippet">${richtext.escapeHtml(snippet)}${suffix}</p>
         </div>
@@ -765,6 +890,8 @@
           return;
         }
         deck.currentIndex = idx;
+        const wrap = document.getElementById('stageWrap');
+        if (wrap) wrap.scrollTop = 0;
         saveAll();
         syncControlsUI();
         renderDrawerList();
@@ -1153,11 +1280,13 @@
       const rawText = (card.tag && card.tag.trim()) || parsed.plainText.replace(/\s+/g, ' ') || '空白卡片';
       const label = rawText.slice(0, 26) + (rawText.length > 26 ? '…' : '');
       const coverPill = card.type === 'cover' ? '<span class="card-type-pill">封面</span>' : '';
+      const overridePills = renderCardOverridePills(card, deck.config);
 
       btn.innerHTML = `
         <span class="jump-row-num tabular-nums">${num}</span>
         ${coverPill}
         <span class="jump-row-text">${richtext.escapeHtml(label)}</span>
+        ${overridePills}
       `;
       btn.addEventListener('click', () => {
         switchCard(idx);
@@ -1262,6 +1391,7 @@
       try {
         global.localStorage.setItem(SIDEBAR_WIDTH_KEY, String(finalW));
       } catch (_err) {}
+      syncStageScrollMode();
     };
 
     resizer.addEventListener('pointerup', endDrag);
@@ -1272,14 +1402,157 @@
       try {
         global.localStorage.setItem(SIDEBAR_WIDTH_KEY, String(w));
       } catch (_err) {}
+      syncStageScrollMode();
     });
 
     window.addEventListener('resize', () => {
-      if (window.innerWidth < 1024) return;
-      const cur = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--sidebar-width'), 10);
-      if (Number.isFinite(cur) && cur > 0) {
-        applySidebarWidth(cur);
+      if (window.innerWidth >= 1024) {
+        const cur = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--sidebar-width'), 10);
+        if (Number.isFinite(cur) && cur > 0) {
+          applySidebarWidth(cur);
+        }
       }
+      syncStageScrollMode();
+    });
+  }
+
+  /* ===== 画布 8 向自由拖拽调整尺寸（默认仅改当前卡） ===== */
+  function initCanvasResizeHandles() {
+    const frame = document.getElementById('canvasResizeFrame');
+    const wrap = document.getElementById('stageWrap');
+    if (!frame || !wrap || !previewCanvas) return;
+
+    const roundEven = (v) => Math.round(v / 2) * 2;
+    const clampDim = (v, min, max) => Math.max(min, Math.min(max, roundEven(v)));
+
+    frame.querySelectorAll('.resize-handle').forEach((handle) => {
+      handle.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+        e.preventDefault();
+        e.stopPropagation();
+
+        const edge = handle.dataset.edge || '';
+        const card = getCurrentCard();
+        const deck = getActiveDeck();
+        if (!card || !deck) return;
+
+        const effCfg = getEffectiveCardConfig(card, deck.config);
+        const startDims = getCanvasDimensions(effCfg);
+        const startRatio = card.ratio;
+        const startCustomRatio = card.customRatio ? { ...card.customRatio } : null;
+        const rect = previewCanvas.getBoundingClientRect();
+        const displayScale = Math.max(0.05, rect.width / Math.max(1, startDims.w));
+        const isTallAtStart = wrap.classList.contains('is-tall-scroll');
+        const hMult = 2;
+        const vMult = isTallAtStart ? 1 : 2;
+        const startX = e.clientX;
+        const startY = e.clientY;
+        const pointerId = e.pointerId;
+        let finished = false;
+
+        frame.classList.add('is-resizing');
+        handle.classList.add('is-active');
+        try {
+          handle.setPointerCapture(pointerId);
+        } catch (_err) {}
+
+        updateSizeBadge(startDims.w, startDims.h, getCardSizeLabel(card, deck.config), false);
+
+        const cleanup = () => {
+          frame.classList.remove('is-resizing');
+          handle.classList.remove('is-active');
+          activeResizeCancel = null;
+          handle.removeEventListener('pointermove', onMove);
+          handle.removeEventListener('pointerup', onUp);
+          handle.removeEventListener('pointercancel', onCancel);
+          try {
+            if (handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId);
+          } catch (_err) {}
+        };
+
+        const cancelResize = () => {
+          if (finished) return;
+          finished = true;
+          card.ratio = startRatio;
+          card.customRatio = startCustomRatio;
+          cleanup();
+          hideSizeBadge(0);
+          syncControlsUI({ syncEditor: false });
+          scheduleRender();
+          showToast('已取消调整尺寸');
+        };
+        activeResizeCancel = cancelResize;
+
+        const onMove = (ev) => {
+          if (ev.pointerId !== pointerId || finished) return;
+          const dx = (ev.clientX - startX) / displayScale;
+          const dy = (ev.clientY - startY) / displayScale;
+
+          let nextW = startDims.w;
+          let nextH = startDims.h;
+          if (edge.includes('e')) nextW = startDims.w + dx * hMult;
+          else if (edge.includes('w')) nextW = startDims.w - dx * hMult;
+
+          if (edge.includes('s')) nextH = startDims.h + dy * vMult;
+          else if (edge.includes('n')) nextH = startDims.h - dy * vMult;
+
+          nextW = clampDim(nextW, CARD_SIZE_LIMITS.minW, CARD_SIZE_LIMITS.maxW);
+          nextH = clampDim(nextH, CARD_SIZE_LIMITS.minH, CARD_SIZE_LIMITS.maxH);
+
+          const snapped = matchPresetRatio(nextW, nextH, 0.02);
+          if (snapped) {
+            if (edge.includes('e') || edge.includes('w')) {
+              const sH = clampDim(nextW / snapped.targetRatio, CARD_SIZE_LIMITS.minH, CARD_SIZE_LIMITS.maxH);
+              nextH = sH;
+              if (Math.abs(sH - nextW / snapped.targetRatio) > 4) {
+                nextW = clampDim(sH * snapped.targetRatio, CARD_SIZE_LIMITS.minW, CARD_SIZE_LIMITS.maxW);
+              }
+            } else {
+              const sW = clampDim(nextH * snapped.targetRatio, CARD_SIZE_LIMITS.minW, CARD_SIZE_LIMITS.maxW);
+              nextW = sW;
+              if (Math.abs(sW - nextH * snapped.targetRatio) > 4) {
+                nextH = clampDim(sW / snapped.targetRatio, CARD_SIZE_LIMITS.minH, CARD_SIZE_LIMITS.maxH);
+              }
+            }
+
+            if (Math.abs(nextW - snapped.w) <= 24 && Math.abs(nextH - snapped.h) <= 24) {
+              card.ratio = snapped.key;
+              card.customRatio = null;
+              nextW = snapped.w;
+              nextH = snapped.h;
+            } else {
+              card.ratio = 'custom';
+              card.customRatio = { w: nextW, h: nextH };
+            }
+            updateSizeBadge(nextW, nextH, snapped.key, true);
+          } else {
+            card.ratio = 'custom';
+            card.customRatio = { w: nextW, h: nextH };
+            updateSizeBadge(nextW, nextH, formatCustomRatioLabel(nextW, nextH), false);
+          }
+
+          scheduleRender();
+        };
+
+        const onUp = (ev) => {
+          if (ev.pointerId !== pointerId || finished) return;
+          finished = true;
+          cleanup();
+          hideSizeBadge(550);
+          saveAll(true);
+          syncControlsUI({ syncEditor: false });
+          scheduleRender();
+        };
+
+        const onCancel = (ev) => {
+          if (ev.pointerId !== pointerId || finished) return;
+          cancelResize();
+        };
+
+        handle.addEventListener('pointermove', onMove);
+        handle.addEventListener('pointerup', onUp);
+        handle.addEventListener('pointercancel', onCancel);
+      });
     });
   }
 
@@ -1299,7 +1572,7 @@
       if (e.button !== 0 && e.pointerType === 'mouse') return;
       const deck = getActiveDeck();
       if (!deck || deck.cards.length <= 1) return;
-      if (e.target.closest('.floating-dock')) return;
+      if (e.target.closest('.floating-dock') || e.target.closest('.resize-handle')) return;
 
       activeId = e.pointerId;
       startX = e.clientX;
@@ -1403,18 +1676,53 @@
 
   function smartFitFontSize() {
     const deck = getActiveDeck();
+    const card = getCurrentCard();
     const best = renderer.computeBestFontSize(getRenderState(), deck.currentIndex);
-    deck.config.fontSize = best;
+    card.fontSize = best;
     saveAll();
     syncControlsUI({ syncEditor: false });
     scheduleRender();
-    showToast(`已智能调整至最佳字号 ${best}px`);
+    showToast(`已调整当前卡字号至 ${best}px`);
+  }
+
+  function applyCurrentRatioToDeck() {
+    const deck = getActiveDeck();
+    const card = getCurrentCard();
+    const eff = getEffectiveCardConfig(card, deck.config);
+    const dims = getCanvasDimensions(eff);
+    deck.config.ratio = eff.ratio;
+    deck.config.customRatio = eff.ratio === 'custom' ? { w: dims.w, h: dims.h } : null;
+    deck.cards.forEach((c) => {
+      c.ratio = null;
+      c.customRatio = null;
+    });
+    saveAll(true);
+    syncControlsUI({ syncEditor: false });
+    scheduleRender();
+    showToast(`已将当前画幅（${getCardSizeLabel(card, deck.config)}）应用到整套卡片`);
+  }
+
+  function applyCurrentFontSizeToDeck() {
+    const deck = getActiveDeck();
+    const card = getCurrentCard();
+    const eff = getEffectiveCardConfig(card, deck.config);
+    const size = Math.round(eff.fontSize);
+    deck.config.fontSize = size;
+    deck.cards.forEach((c) => {
+      c.fontSize = null;
+    });
+    saveAll(true);
+    syncControlsUI({ syncEditor: false });
+    scheduleRender();
+    showToast(`已将当前字号（${size}px）应用到整套卡片`);
   }
 
   function switchCard(nextIndex) {
     const deck = getActiveDeck();
     if (nextIndex < 0 || nextIndex >= deck.cards.length || nextIndex === deck.currentIndex) return;
     deck.currentIndex = nextIndex;
+    const wrap = document.getElementById('stageWrap');
+    if (wrap) wrap.scrollTop = 0;
     saveAll();
     syncControlsUI();
     ensureImageLoaded(renderer.getEffectiveBgImageId(getCurrentCard(), deck.config)).then(() => {
@@ -1540,7 +1848,13 @@
         scheduleRender();
       });
     };
-    bindSlider('sliderFontSize', 'fontSize');
+    document.getElementById('sliderFontSize').addEventListener('input', (e) => {
+      getCurrentCard().fontSize = parseInt(e.target.value, 10);
+      syncControlsUI({ syncEditor: false });
+      saveAll();
+      scheduleRender();
+    });
+    document.getElementById('btnApplyFontSizeAll').addEventListener('click', applyCurrentFontSizeToDeck);
     bindSlider('sliderLineHeight', 'lineHeight', true);
     bindSlider('sliderLetterSpacing', 'letterSpacing', true);
     bindSlider('sliderParaSpacing', 'paraSpacing');
@@ -1588,32 +1902,82 @@
     });
     document.querySelectorAll('.pill-ratio').forEach((el) => {
       el.addEventListener('click', () => {
-        getActiveDeck().config.ratio = el.dataset.ratio;
+        const deck = getActiveDeck();
+        const card = getCurrentCard();
+        const target = el.dataset.ratio;
+        if (target === 'custom') {
+          const fallback = card.customRatio || deck.config.customRatio;
+          if (!fallback) return;
+          card.ratio = 'custom';
+          card.customRatio = { w: fallback.w, h: fallback.h };
+        } else {
+          card.ratio = target;
+          card.customRatio = null;
+        }
         saveAll();
         syncControlsUI({ syncEditor: false });
         scheduleRender();
       });
     });
+    document.getElementById('btnApplyRatioAll').addEventListener('click', applyCurrentRatioToDeck);
 
-    // 我的风格模板（紧凑下拉 + 存/删）
-    document.getElementById('presetSelect').addEventListener('change', async (e) => {
-      const id = e.target.value;
-      document.getElementById('btnDeleteSelectedPreset').classList.toggle('is-hidden', !id);
-      if (!id) return;
-      const preset = (library.presets || []).find((p) => p.id === id);
-      if (!preset) return;
+    // 我的风格模板（紧凑下拉 + 存/删；若存在单卡覆盖则弹窗询问）
+    const applyPresetToDeck = async (preset, overwriteCardOverrides) => {
       const deck = getActiveDeck();
       const prevBgId = deck.config.bgImage && deck.config.bgImage.id;
       deck.config = storage.normalizeConfig(JSON.parse(JSON.stringify(preset.config)));
+      if (overwriteCardOverrides) {
+        deck.cards.forEach((c) => {
+          c.ratio = null;
+          c.customRatio = null;
+          c.fontSize = null;
+        });
+      }
       cleanupUnreferencedImage(prevBgId);
       if (deck.config.bgImage && deck.config.bgImage.id) {
         await ensureImageLoaded(deck.config.bgImage.id);
       }
-      saveAll();
+      appliedPresetId = preset.id;
+      saveAll(true);
       buildFontControls();
       syncControlsUI({ syncEditor: false });
       scheduleRender();
-      showToast(`已套用模板「${preset.name}」`);
+      showToast(overwriteCardOverrides
+        ? `已套用模板「${preset.name}」并覆盖全部卡片`
+        : `已套用模板「${preset.name}」（保留单独调整）`);
+    };
+
+    document.getElementById('presetSelect').addEventListener('change', async (e) => {
+      const select = e.target;
+      const id = select.value;
+      document.getElementById('btnDeleteSelectedPreset').classList.toggle('is-hidden', !id);
+      if (!id) {
+        appliedPresetId = '';
+        return;
+      }
+      const preset = (library.presets || []).find((p) => p.id === id);
+      if (!preset) return;
+      const deck = getActiveDeck();
+      const overrideCount = deck.cards.filter(hasCardCustomOverrides).length;
+      if (overrideCount > 0) {
+        openConfirm(
+          '套用风格模板',
+          `当前合集中有 ${overrideCount} 张卡片单独调整过画幅或字号，是否用模板「${preset.name}」覆盖它们？`,
+          '覆盖全部',
+          () => { applyPresetToDeck(preset, true); },
+          {
+            okVariant: 'primary',
+            altLabel: '保留单独调整',
+            onAlt: () => { applyPresetToDeck(preset, false); },
+            onCancel: () => {
+              select.value = appliedPresetId;
+              document.getElementById('btnDeleteSelectedPreset').classList.toggle('is-hidden', !select.value);
+            }
+          }
+        );
+        return;
+      }
+      await applyPresetToDeck(preset, false);
     });
 
     document.getElementById('btnDeleteSelectedPreset').addEventListener('click', () => {
@@ -1623,6 +1987,7 @@
       if (!preset) return;
       const oldBgId = preset.config.bgImage && preset.config.bgImage.id;
       library.presets = library.presets.filter((p) => p.id !== id);
+      if (appliedPresetId === id) appliedPresetId = '';
       cleanupUnreferencedImage(oldBgId);
       saveAll(true);
       renderPresetsList();
@@ -1651,6 +2016,7 @@
       saveAll(true);
       renderPresetsList();
       document.getElementById('presetSelect').value = preset.id;
+      appliedPresetId = preset.id;
       document.getElementById('btnDeleteSelectedPreset').classList.remove('is-hidden');
       document.getElementById('savePresetForm').classList.add('is-hidden');
       showToast(`已保存模板「${name}」`);
@@ -1756,18 +2122,20 @@
     });
     document.getElementById('btnMatchImageRatio').addEventListener('click', () => {
       const deck = getActiveDeck();
-      const effId = renderer.getEffectiveBgImageId(getCurrentCard(), deck.config);
+      const card = getCurrentCard();
+      const effId = renderer.getEffectiveBgImageId(card, deck.config);
       const entry = effId ? storage.getCachedImage(effId) : null;
       if (!entry) {
         showToast('请先上传背景图');
         return;
       }
-      deck.config.customRatio = computeMatchedDimensions(entry.w, entry.h);
-      deck.config.ratio = 'custom';
+      const matched = computeMatchedDimensions(entry.w, entry.h);
+      card.ratio = 'custom';
+      card.customRatio = matched;
       saveAll();
       syncControlsUI({ syncEditor: false });
       scheduleRender();
-      showToast(`已匹配原图比例 (${deck.config.customRatio.w}×${deck.config.customRatio.h})`);
+      showToast(`已将当前卡匹配为原图比例 (${matched.w}×${matched.h})`);
     });
     document.getElementById('sliderBgScale').addEventListener('input', (e) => {
       getActiveDeck().config.bgImage.scale = parseInt(e.target.value, 10) / 100;
@@ -2127,18 +2495,24 @@
     document.getElementById('drawerBackdrop').addEventListener('click', closeDrawer);
 
     // 确认弹窗
-    document.getElementById('btnConfirmCancel').addEventListener('click', closeConfirm);
-    document.getElementById('confirmBackdrop').addEventListener('click', closeConfirm);
+    document.getElementById('btnConfirmCancel').addEventListener('click', () => closeConfirm(true));
+    document.getElementById('confirmBackdrop').addEventListener('click', () => closeConfirm(true));
+    document.getElementById('btnConfirmAlt').addEventListener('click', () => {
+      const fn = confirmAltCallback;
+      closeConfirm(false);
+      if (typeof fn === 'function') fn();
+    });
     document.getElementById('btnConfirmOk').addEventListener('click', () => {
       const fn = confirmCallback;
-      closeConfirm();
+      closeConfirm(false);
       if (typeof fn === 'function') fn();
     });
 
     // 全局快捷键（Esc 按层级关闭，左右键翻页）
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        if (!document.getElementById('confirmOverlay').classList.contains('is-hidden')) { closeConfirm(); return; }
+        if (typeof activeResizeCancel === 'function') { activeResizeCancel(); return; }
+        if (!document.getElementById('confirmOverlay').classList.contains('is-hidden')) { closeConfirm(true); return; }
         if (!document.getElementById('copyModalOverlay').classList.contains('is-hidden')) { closeCopyModal(); return; }
         if (!document.getElementById('importModalOverlay').classList.contains('is-hidden')) { closeImportModal(); return; }
         if (document.getElementById('drawerOverlay').classList.contains('is-open')) { closeDrawer(); return; }
@@ -2202,6 +2576,7 @@
     renderPresetsList();
     bindEvents();
     initSidebarResizer();
+    initCanvasResizeHandles();
     initCanvasSwipeGesture();
     syncControlsUI();
     renderer.renderCardToCanvas(previewCanvas, getRenderState(), getActiveDeck().currentIndex, 1, true);

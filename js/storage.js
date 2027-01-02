@@ -7,6 +7,8 @@
     STORAGE_KEY_V2,
     STORAGE_KEY_V1,
     SAMPLE_DECK_CARDS,
+    CARD_SIZE_LIMITS,
+    FONT_SIZE_LIMITS,
     DEFAULT_CONFIG,
     DEFAULT_BG_IMAGE,
     createDeck
@@ -99,8 +101,28 @@
     });
   }
 
+  const VALID_RATIOS = new Set(['3:4', '1:1', '9:16', '4:3', 'custom']);
+
+  function normalizeCustomRatio(rawRatio) {
+    if (!rawRatio || typeof rawRatio !== 'object') return null;
+    const w = Number(rawRatio.w);
+    const h = Number(rawRatio.h);
+    if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) return null;
+    return {
+      w: Math.max(CARD_SIZE_LIMITS.minW, Math.min(CARD_SIZE_LIMITS.maxW, Math.round(w))),
+      h: Math.max(CARD_SIZE_LIMITS.minH, Math.min(CARD_SIZE_LIMITS.maxH, Math.round(h)))
+    };
+  }
+
   function normalizeCard(raw, idx) {
     const text = typeof raw.text === 'string' ? raw.text : '';
+    const rawRatio = typeof raw.ratio === 'string' && VALID_RATIOS.has(raw.ratio) ? raw.ratio : null;
+    const customRatio = normalizeCustomRatio(raw.customRatio);
+    const ratio = rawRatio === 'custom' && !customRatio ? null : rawRatio;
+    const rawFontSize = raw.fontSize != null ? Number(raw.fontSize) : NaN;
+    const fontSize = Number.isFinite(rawFontSize)
+      ? Math.max(FONT_SIZE_LIMITS.min, Math.min(FONT_SIZE_LIMITS.max, Math.round(rawFontSize)))
+      : null;
     return {
       id: raw.id || `c_${Date.now()}_${idx}`,
       type: raw.type === 'cover' ? 'cover' : 'body',
@@ -109,7 +131,10 @@
       richHtml: typeof raw.richHtml === 'string' ? raw.richHtml : '',
       footerOverrideEnabled: Boolean(raw.footerOverrideEnabled),
       footerOverride: typeof raw.footerOverride === 'string' ? raw.footerOverride : '',
-      bgImageId: raw.bgImageId || null
+      bgImageId: raw.bgImageId || null,
+      ratio,
+      customRatio: ratio === 'custom' ? customRatio : null,
+      fontSize
     };
   }
 

@@ -223,9 +223,21 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
       </button>
 
-      <div id="stageWrap" class="stage-wrap">
-        <canvas id="previewCanvas" class="preview-canvas card-canvas-shadow"></canvas>
+      <div id="stageWrap" class="stage-wrap studio-scroll">
+        <div id="canvasResizeFrame" class="canvas-resize-frame">
+          <canvas id="previewCanvas" class="preview-canvas card-canvas-shadow"></canvas>
+          <button type="button" class="resize-handle is-edge is-n" data-edge="n" aria-label="向上拖动调整卡片高度" tabindex="-1"></button>
+          <button type="button" class="resize-handle is-edge is-s" data-edge="s" aria-label="向下拖动调整卡片高度" tabindex="-1"></button>
+          <button type="button" class="resize-handle is-edge is-w" data-edge="w" aria-label="向左拖动调整卡片宽度" tabindex="-1"></button>
+          <button type="button" class="resize-handle is-edge is-e" data-edge="e" aria-label="向右拖动调整卡片宽度" tabindex="-1"></button>
+          <button type="button" class="resize-handle is-corner is-nw" data-edge="nw" aria-label="拖动左上角调整卡片大小" tabindex="-1"></button>
+          <button type="button" class="resize-handle is-corner is-ne" data-edge="ne" aria-label="拖动右上角调整卡片大小" tabindex="-1"></button>
+          <button type="button" class="resize-handle is-corner is-sw" data-edge="sw" aria-label="拖动左下角调整卡片大小" tabindex="-1"></button>
+          <button type="button" class="resize-handle is-corner is-se" data-edge="se" aria-label="拖动右下角调整卡片大小" tabindex="-1"></button>
+        </div>
       </div>
+
+      <div id="canvasSizeBadge" class="canvas-size-badge is-hidden tabular-nums" aria-live="polite"></div>
 
       <button id="stageNextHint" type="button" class="stage-nav-arrow is-next" title="下一张（支持左右拖动画布）" aria-label="下一张">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
@@ -368,12 +380,13 @@
 
           <span class="pill-sep" aria-hidden="true"></span>
 
-          <div id="pillRatios" class="pill-ratios" role="group" aria-label="画幅比例">
-            <button type="button" data-ratio="3:4" class="pill-ratio" title="小红书 3:4">3:4</button>
-            <button type="button" data-ratio="1:1" class="pill-ratio" title="朋友圈 1:1">1:1</button>
-            <button type="button" data-ratio="9:16" class="pill-ratio" title="竖屏 9:16">9:16</button>
-            <button type="button" data-ratio="4:3" class="pill-ratio" title="横图 4:3">4:3</button>
+          <div id="pillRatios" class="pill-ratios" role="group" aria-label="当前卡片画幅比例">
+            <button type="button" data-ratio="3:4" class="pill-ratio" title="小红书 3:4（仅当前卡）">3:4</button>
+            <button type="button" data-ratio="1:1" class="pill-ratio" title="朋友圈 1:1（仅当前卡）">1:1</button>
+            <button type="button" data-ratio="9:16" class="pill-ratio" title="竖屏 9:16（仅当前卡）">9:16</button>
+            <button type="button" data-ratio="4:3" class="pill-ratio" title="横图 4:3（仅当前卡）">4:3</button>
             <button type="button" data-ratio="custom" id="pillRatioCustomBtn" class="pill-ratio is-hidden">原图</button>
+            <button type="button" id="btnApplyRatioAll" class="pill-apply-all" title="将当前卡片画幅应用到整套" disabled>应用整套</button>
           </div>
 
           <span class="pill-sep" aria-hidden="true"></span>
@@ -471,20 +484,23 @@
 
         <hr class="insp-divider" />
 
-        <!-- 双列滑杆（竖向省一半空间） -->
+        <!-- 排版滑杆（字号单独一行含应用整套，其余 2×2 紧凑排列） -->
         <div class="insp-section">
-          <div class="knob-grid">
-            <div class="knob-cell">
-              <div class="knob-head">
+          <div class="knob-cell knob-cell-full">
+            <div class="knob-head">
+              <div class="knob-label-wrap">
                 <span class="knob-label">字号</span>
-                <div class="knob-val-wrap">
-                  <button id="btnSmartFit" type="button" class="insp-mini-chip" title="自动匹配最佳字号">适配</button>
-                  <span id="valFontSize" class="knob-val tabular-nums">40</span>
-                </div>
+                <span id="valFontSize" class="knob-val tabular-nums">40</span>
               </div>
-              <input id="sliderFontSize" type="range" min="24" max="72" step="1" value="40" class="studio-slider" />
+              <div class="knob-val-wrap">
+                <button id="btnSmartFit" type="button" class="insp-mini-chip" title="自动匹配当前卡最佳字号">适配</button>
+                <button id="btnApplyFontSizeAll" type="button" class="insp-mini-chip" title="将当前卡片字号应用到整套" disabled>应用整套</button>
+              </div>
             </div>
+            <input id="sliderFontSize" type="range" min="24" max="72" step="1" value="40" class="studio-slider" />
+          </div>
 
+          <div class="knob-grid">
             <div class="knob-cell">
               <div class="knob-head">
                 <span class="knob-label">行距</span>
@@ -516,17 +532,15 @@
               </div>
               <input id="sliderPadding" type="range" min="64" max="200" step="4" value="118" class="studio-slider" />
             </div>
+          </div>
 
-            <div class="knob-cell">
-              <div class="knob-head">
-                <label class="knob-toggle-label">
-                  <button type="button" id="toggleTexture" class="mini-dot-switch" data-on="true" role="switch" aria-checked="true" title="开关纸张微肌理"></button>
-                  <span class="knob-label">肌理</span>
-                </label>
-                <span id="valTextureStrength" class="knob-val tabular-nums">36%</span>
-              </div>
-              <input id="sliderTextureStrength" type="range" min="0" max="100" step="2" value="36" class="studio-slider" />
-            </div>
+          <div class="knob-inline-row">
+            <label class="knob-toggle-label">
+              <button type="button" id="toggleTexture" class="mini-dot-switch" data-on="true" role="switch" aria-checked="true" title="开关纸张微肌理"></button>
+              <span class="knob-label">肌理</span>
+            </label>
+            <input id="sliderTextureStrength" type="range" min="0" max="100" step="2" value="36" class="studio-slider flex-1" />
+            <span id="valTextureStrength" class="knob-val tabular-nums knob-val-fixed">36%</span>
           </div>
         </div>
 
@@ -763,6 +777,7 @@
       <p id="confirmMessage" class="confirm-desc"></p>
       <div class="confirm-actions">
         <button id="btnConfirmCancel" type="button" class="btn btn-outline">取消</button>
+        <button id="btnConfirmAlt" type="button" class="btn btn-outline is-hidden"></button>
         <button id="btnConfirmOk" type="button" class="btn btn-danger-solid">确认</button>
       </div>
     </div>
